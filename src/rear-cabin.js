@@ -34,11 +34,14 @@ export function buildRearCabin(ctx,parent,seatZ,seatX){
   k.box(bench,half*1.94,.08,.44,m.dark,0,seatY-.015,benchZ,.025);
   for(const side of [-1,1]){
    const x=side*Math.min(seatX,half*.51),w=Math.min(.40,half*.86),height=Math.min(.40,Math.max(.24,l.windowTop(benchZ-.25,side)[1]-seatY-.16));
-   k.grid(bench,low?12:22,12,(u,v)=>[x+(u-.5)*w,seatY+.04+.025*Math.sin(v*Math.PI)+.025*Math.abs(u*2-1)**4,benchZ+(v-.5)*.43],m.upholstery);
-   k.box(bench,w,.065,.44,m.leather,x,seatY+.012,benchZ,.025);
+   const cushion=(u,v)=>[x+(u-.5)*w,seatY+.04+.025*Math.sin(v*Math.PI)+.025*Math.abs(u*2-1)**4,benchZ+(v-.5)*.43];
+   k.grid(bench,low?12:22,12,cushion,m.upholstery);
+   k.box(bench,w,.065,.44,m.leather,x,seatY-.012,benchZ,.025);
+   for(let edge=0;edge<4;edge++)k.grid(bench,low?12:22,2,(u,v)=>{const a=cushion(...(edge===0?[0,u]:edge===1?[1,u]:edge===2?[u,0]:[u,1]));return[a[0],a[1]+(seatY+.018-a[1])*v,a[2]];},m.leather);
    const back=(q,t,offset=0)=>[x+q*w*.47,seatY+.06+t*height,benchZ-.18-t*.07+offset+.027*Math.abs(q)**3];
    k.grid(bench,low?12:22,14,(u,v)=>back(u*2-1,v),m.upholstery,true);
-   k.box(bench,w,height+.06,.08,m.leather,x,seatY+.07+height*.5,benchZ-.25,.03);
+   k.grid(bench,low?12:22,14,(u,v)=>back(u*2-1,v,-.035),m.leather);
+   for(let edge=0;edge<4;edge++)k.grid(bench,low?14:24,2,(u,v)=>{const q=edge===0?-1:edge===1?1:u*2-1,t=edge===2?0:edge===3?1:u;return back(q,t,-.035*v);},m.leather);
    for(const q of [-.8,.8])k.pipe(bench,Array.from({length:15},(_,i)=>back(q,i/14,.002)),.0016,m.stitch,20);
    for(let i=1;i<5;i++)k.pipe(bench,Array.from({length:13},(_,j)=>back(-.8+j*1.6/12,i/6,.002)),.0012,m.stitch,16);
    const hrY=Math.min(seatY+height+.14,l.windowTop(benchZ-.25,side)[1]-.08);
