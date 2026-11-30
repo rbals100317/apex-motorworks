@@ -1,0 +1,4 @@
+import * as THREE from 'three';
+// Deterministic procedural surfaces, available offline and in geometry tests.
+export function carbonTexture(){const size=128,data=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const cell=(Math.floor(x/8)+Math.floor(y/8))%2;const weave=cell?Math.sin(x*Math.PI/4):Math.sin(y*Math.PI/4);const value=50+cell*16+weave*10,i=(y*size+x)*4;data[i]=value;data[i+1]=value+3;data[i+2]=value+5;data[i+3]=255;}const tex=new THREE.DataTexture(data,size,size);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(4,4);tex.colorSpace=THREE.SRGBColorSpace;tex.needsUpdate=true;return tex;}
+export function assignPlanarUV(geo){const p=geo.attributes.position,uv=[];for(let i=0;i<p.count;i++)uv.push(p.getX(i),p.getZ(i)+p.getY(i));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));return geo;}
