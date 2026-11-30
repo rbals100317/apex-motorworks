@@ -4,6 +4,7 @@ import {surfaceKit} from './surface-kit.js';
 import {precisionKit} from './precision-kit.js';
 import {buildFascias} from './exterior-fascia.js';
 import {detailDoor,detailMirror,finishBody} from './body-detail.js';
+import {buildSideGlazing} from './greenhouse.js';
 export function buildBody(ctx){
  const {c,l,k,m,part,low,doors,hoods,brakeLights}=ctx;
  const {L,W,wb,R,floor,belt,roof,frontBase,rearBase,roofFront,roofRear,roofW,baseW,shape,width,height,deckY,sidePoint,arch}=l;
@@ -21,17 +22,8 @@ export function buildBody(ctx){
   }else grid(g,Math.max(8,Math.ceil((z1-z0)*(low?22:44))),low?16:32,(u,v)=>sidePoint(z0+(z1-z0)*u,v,side),m.paint,side<0);
   const a=Math.max(z0,rearBase),b=Math.min(z1,frontBase);if(b>a)grid(g,low?8:20,2,(u,v)=>{const z=a+(b-a)*u,out=sidePoint(z,1,side);return[side*baseW*(1-v)+out[0]*v,(belt+.045)*(1-v)+out[1]*v,z];},m.paint,side<0);
  }
- const roundGlass=!shape.angular&&!shape.boxy,windowBack=shape.fourDoor||c.body==='hatch'?rearBase+.06:Math.max(rearBase+.09,roofRear-.18);
- const ease=t=>roundGlass?Math.sin(Math.max(0,Math.min(1,t))*Math.PI/2):t;
- const roofLine=z=>roof+(shape.boxy?0:.036)*Math.sin(Math.max(0,Math.min(1,(z-roofRear)/(roofFront-roofRear)))*Math.PI);
- const doorFront=Math.min(frontBase-.06,wb/2-arch*.65),doorBack=Math.max(rearBase+.12,-wb/2+arch*.65),doorMid=doorFront+(doorBack-doorFront)*.53;
- // Window coordinates live on one continuous greenhouse, so trims and movable
- // glass meet the roof and belt line with the same endpoints.
- function sideWindow(g,side,z0,z1){z0=Math.max(z0,windowBack);if(z1<=z0)return;const topAt=z=>{if(z>roofFront){const t=(frontBase-z)/(frontBase-roofFront);return[side*(baseW+(roofW-baseW)*t),belt+.045+(roof-belt-.045)*ease(t),z];}if(z<roofRear){const t=(z-rearBase)/(roofRear-rearBase);return[side*(baseW+(roofW*.96-baseW)*t),belt+.045+(roof-belt-.045)*ease(t),z];}return[side*roofW,roofLine(z),z];};
- const zs=[z0,...[roofRear,roofFront].filter(z=>z>z0&&z<z1),z1].sort((a,b)=>a-b);
- for(let i=0;i<zs.length-1;i++){const a=zs[i],b=zs[i+1];grid(g,low?2:5,3,(u,v)=>{const z=a+(b-a)*u,top=topAt(z);return[side*baseW*(1-v)+top[0]*v+.006*side*Math.sin(v*Math.PI),belt+.045+(top[1]-belt-.045)*v,z];},m.glass,side>0);}
- seam(g,zs.map(z=>topAt(z)),.008);seam(g,[[side*baseW,belt+.046,z0],[side*baseW,belt+.046,z1]],.007);
- }
+ const {glassEase:ease,roofLine,doorFront,doorBack,doorMid}=l;
+ function sideWindow(g,side,z0,z1){buildSideGlazing(ctx,g,side,z0,z1,g.name==='Hinged door');}
  for(const side of [-1,1]){
   sideSkin(body,-L,doorBack-.004,side);sideSkin(body,doorFront+.004,L,side);
   const spans=shape.fourDoor?[[doorMid+.004,doorFront],[doorBack,doorMid-.004]]:[[doorBack,doorFront]];
@@ -49,12 +41,12 @@ export function buildBody(ctx){
    doors.push({group:g,side,hinge:V(pivot),rear:shape.fourDoor&&z1<doorFront-.01});
   }
   if(!shape.open){sideWindow(cabin,side,rearBase+.012,doorBack-.01);sideWindow(cabin,side,doorFront+.01,frontBase-.012);}
-  if(windowBack>rearBase+.07){grid(cabin,low?8:18,5,(u,v)=>{const z=rearBase+(windowBack-rearBase)*u,t=Math.min(1,(z-rearBase)/(roofRear-rearBase)),y=belt+.045+(roof-belt-.045)*ease(t),x=side*(baseW+(roofW*.96-baseW)*t),out=sidePoint(z,1,side);return[out[0]*(1-v)+x*v,out[1]*(1-v)+y*v,z];},m.paint,side<0);}
   if(shape.fourDoor)rod(cabin,[side*baseW,belt+.04,doorMid],[side*roofW,roof-.005,doorMid],.025,m.seal);
   const frontDoor=doors.find(d=>d.side===side&&!d.rear).group,mirror=new THREE.Group();
   detailMirror(ctx,mirror,side,doorFront-.1);mirror.position.sub(frontDoor.position);frontDoor.add(mirror);
   // Wheel openings have thickness, a recessed liner and a swept shoulder.
-  for(const z of [-wb/2,wb/2]){const lip=[],inner=[];for(let i=0;i<=32;i++){const a=Math.PI*i/32,zz=z+Math.cos(a)*arch;lip.push([side*(width(zz)+.003),R+Math.sin(a)*arch,zz]);inner.push([side*(width(zz)-.06),R+Math.sin(a)*(arch+.007),zz]);}pipe(body,lip,c.fenderWidth>4?.018:.008,c.fenderWidth>4?m.trim:m.paint,low?24:64);grid(body,32,1,(u,v)=>{const a=Math.PI*u,zz=z+Math.cos(a)*arch;return[side*(width(zz)-.065*v),R+Math.sin(a)*arch,zz];},m.dark,side<0);}
+  for(const z of [-wb/2,wb/2]){const lip=[];for(let i=0;i<=40;i++){const a=Math.PI*i/40,zz=z+Math.cos(a)*arch,q=sidePoint(zz,0,side);lip.push([q[0]+side*.004,R+Math.sin(a)*arch,q[2]]);}pipe(body,lip,c.fenderWidth>4?.014:.007,c.fenderWidth>4?m.trim:m.paint,low?40:80);grid(body,40,2,(u,v)=>{const a=Math.PI*u,zz=z+Math.cos(a)*arch,q=sidePoint(zz,0,side);return[q[0]-side*.065*v,R+Math.sin(a)*arch,q[2]];},m.dark,side<0);}
+
   box(body,.09,.075,Math.max(.35,wb-arch*2),m.paint,side*(W*.97),floor+.048,0,.025);
   if(shape.spare){box(body,.18,.055,Math.max(.35,wb-arch*1.8),m.darkMetal,side*(W+.025),floor+.012,0,.016);for(let i=0;i<3;i++)box(body,.009,.008,Math.max(.3,wb-arch*1.9),m.chrome,side*(W-.025+i*.045),floor+.044,0,.003);}
 
@@ -65,7 +57,11 @@ export function buildBody(ctx){
   g.userData.detail={id,label:front?'보닛 · 이중 패널 · 루버':'리어 데크 · 패널 보강'};
   const map=(q,t,depth=0)=>{const z=z0+(z1-z0)*t,x=q*width(z)*.86;return[x,deckY(x,z)-depth,l.surfaceZ(x,z)];};
   if(['vented','louver'].includes(c.hood)||(c.enginePosition==='rear'&&!front))for(const side of [-1,1]){
-   const loop=surface.rounded([[side*.28,.26],[side*.28,.74],[side*.59,.74],[side*.63,.26]],.13);holes.push(loop);vents.push(loop);
+   const loop=surface.rounded([[side*.28,.26],[side*.28,.74],[side*.59,.74],[side*.63,.26]],.13);holes.push(loop);vents.push({loop,side,kind:'bonnet'});
+  }
+  if(c.body==='prototype'&&!front)for(const side of [-1,1])for(let i=0;i<5;i++){
+   const zz=-wb/2-.16+i*.075,t=(zz-z0)/(z1-z0),dt=.025/(z1-z0);if(t-dt<.04||t+dt>.96)continue;
+   const loop=surface.rounded([[side*.68,t-dt],[side*.68,t+dt],[side*.94,t+dt],[side*.94,t-dt]],.12);holes.push(loop);vents.push({loop,side,kind:'fender'});
   }
   const skin=surface.skin(g,[[-1,0],[1,0],[1,1],[-1,1]],holes,map,m.paint,low?2:4);skin.name='Curved '+id+' outer skin';skin.userData.keep=true;
   surface.wall(g,[[-1,0],[1,0],[1,1],[-1,1]],map,.014,m.paint,.993);
@@ -77,8 +73,9 @@ export function buildBody(ctx){
   }
   for(const t of [.08,.92])pipe(liner,Array.from({length:12},(_,i)=>map(-.81+i*1.62/11,t,.023)),.009,m.frame,24);
   const latch=map(0,front?.9:.1,.023);rod(liner,[latch[0]-.02,latch[1],latch[2]],[latch[0]-.02,latch[1]-.022,latch[2]],.004,m.chrome);rod(liner,[latch[0]-.02,latch[1]-.022,latch[2]],[latch[0]+.02,latch[1]-.022,latch[2]],.004,m.chrome);rod(liner,[latch[0]+.02,latch[1]-.022,latch[2]],[latch[0]+.02,latch[1],latch[2]],.004,m.chrome);
-  vents.forEach((loop,index)=>{const vent=precision.assembly(g,id+'-vent-'+index,'관통 루버 · 배출 덕트');surface.wall(vent,loop,map,.038,m.darkMetal,.9);surface.loop(vent,loop,map,.002,m.seal);const side=index===0?-1:1;
-   for(let i=0;i<(c.hood==='louver'?8:5);i++){const t=.29+i*.41/((c.hood==='louver'?8:5)-1);grid(vent,8,3,(u,v)=>{const pos=map(side*(.3+u*.29),t+(v-.5)*.026,-.006);pos[1]+=(1-v)*.012;return pos;},m.paint);}
+  vents.forEach(({loop,side,kind},index)=>{const vent=precision.assembly(g,id+'-vent-'+index,kind==='fender'?'곡면 펜더 추출구 · 루버':'관통 루버 · 배출 덕트');surface.wall(vent,loop,map,.038,m.darkMetal,.96);surface.loop(vent,loop,map,.002,m.seal);
+   const q0=Math.min(...loop.map(v=>v[0])),q1=Math.max(...loop.map(v=>v[0])),t0=Math.min(...loop.map(v=>v[1])),t1=Math.max(...loop.map(v=>v[1])),count=kind==='fender'?1:c.hood==='louver'?8:5;
+   for(let i=0;i<count;i++){const t=count===1?(t0+t1)/2:t0+(i+.5)*(t1-t0)/count,depth=kind==='fender'?(t1-t0)*.55:Math.min(.026,(t1-t0)/count*.7);const blade=grid(vent,low?8:16,3,(u,v)=>{const pos=map(q0+(q1-q0)*(.04+u*.92),t+(v-.5)*depth,-.004);pos[1]+=(1-v)*.01;return pos;},m.paint);blade.userData.fenderLouver=kind==='fender';}
   });
   hoodExtras(g,z0,z1);g.userData.hinge=V([0,height(hingeZ),hingeZ]);g.userData.hoodDirection=hingeZ===z0?-1:1;hoods.push(g);return g;
  }
@@ -93,11 +90,11 @@ export function buildBody(ctx){
   const glazing=grid(cabin,low?12:24,low?8:16,(u,v)=>l.glassPoint(front,u,v),m.glass,front);glazing.name=front?'Curved windshield':'Curved rear glass';glazing.userData.keep=true;
   for(let edge=0;edge<4;edge++)grid(cabin,low?12:24,2,(u,v)=>{const border=.016,q=edge===0?border*v:edge===1?1-border*v:u,t=edge===2?border*v:edge===3?1-border*v:u,point=l.glassPoint(front,q,t);point[2]+=(front?1:-1)*.001;return point;},m.seal,front);
 
-  for(const side of [-1,1]){const edge=Array.from({length:9},(_,i)=>{const t=i/8;return[side*(baseW*(1-t)+rw*t),belt+.045+(roof-belt-.045)*ease(t),z0+(z1-z0)*t];});pipe(cabin,edge,.024,m.paint);pipe(cabin,edge.map(([x,y,z])=>[x-side*.012,y+.003,z]),.007,m.seal);}
+  for(const side of [-1,1]){const edge=Array.from({length:9},(_,i)=>{const t=i/8;return l.glassPoint(front,side>0?1:0,t);});pipe(cabin,edge,.024,m.paint);pipe(cabin,edge.map(([x,y,z])=>[x-side*.012,y+.003,z]),.007,m.seal);}
   seam(cabin,[[-baseW,belt+.045,z0],[0,belt+.047,z0],[baseW,belt+.045,z0]],.008);
  }
  windscreen(true);if(!shape.open)windscreen(false);
- const roofSurface=(z0,z1,material)=>{const panel=grid(cabin,low?8:18,low?5:12,(u,v)=>{const z=z0+(z1-z0)*u,w=roofW*(1-.04*((roofFront-z)/(roofFront-roofRear))),x=(v*2-1)*w;const crown=l.roofCrown(v);return[x,roofLine(z)+crown,z];},material,true);panel.name='Crowned roof skin';panel.userData.keep=true;return panel;};
+ const roofSurface=(z0,z1,material)=>{const panel=grid(cabin,low?8:18,low?5:12,(u,v)=>l.roofPoint(z0+(z1-z0)*u,v),material,true);panel.name='Crowned roof skin';panel.userData.keep=true;return panel;};
  if(!shape.open){if(shape.targa){roofSurface(roofRear,roofRear+.16,m.chrome);for(const s of [-1,1])rod(cabin,[s*roofW,roof,roofFront],[s*roofW*.96,roof,roofRear],.02,m.paint);}else roofSurface(roofRear,roofFront,m.paint);}
  else{for(const s of [-1,1]){ring(cabin,.15,.025,m.chrome,s*.35,belt+.13,rearBase+.12,'z',Math.PI);box(cabin,.3,.05,.24,m.leather,s*.35,belt-.02,rearBase+.15,.05);}rod(cabin,[-roofW,roof,roofFront],[roofW,roof,roofFront],.023,m.paint);}
  if(shape.rails)for(const side of [-1,1]){const x=side*roofW*.87;pipe(cabin,[[x,roof+.015,roofFront-.12],[x,roof+.07,roofFront-.25],[x,roof+.07,roofRear+.15],[x,roof+.02,roofRear+.06]],.015,m.chrome);}
@@ -106,7 +103,7 @@ export function buildBody(ctx){
  if(shape.bed){const bedY=belt-.23,bedLength=Math.max(.3,L+rearBase);box(body,W*1.7,.055,bedLength,m.dark,0,bedY,(-L+rearBase)/2,.02);for(let i=-5;i<=5;i++)box(body,.025,.018,bedLength-.1,m.darkMetal,i*W*.13,bedY+.037,(-L+rearBase)/2,.006);box(body,W*1.7,.28,.06,m.paint,0,bedY+.13,-L+.03,.02);}
  buildFascias(ctx,body);finishBody(ctx,body,cabin);
  if(shape.spare){const o=ring(body,R*.77,R*.21,m.rubber,0,belt+.05,-L-.18);cyl(body,R*.64,.08,m.wheel,0,belt+.05,-L-.29,'z');cyl(body,.06,.1,m.chrome,0,belt+.05,-L-.34,'z');}
- if(c.body==='prototype'){for(const side of [-1,1])for(let i=0;i<6;i++)box(body,.28,.018,.035,m.dark,side*W*.76,deckY(side*W*.76,-wb/2)+.018,-wb/2-.2+i*.07,.004);quad(cabin,[[0,roof,roofRear],[0,roof+.11,-L+.3],[0,belt+.05,-L+.13],[0,belt+.06,roofRear]],m.paint);}
+ if(c.body==='prototype'){quad(cabin,[[0,roof,roofRear],[0,roof+.11,-L+.3],[0,belt+.05,-L+.13],[0,belt+.06,roofRear]],m.paint);}
  if(c.stripe==='side')for(const side of [-1,1])box(body,.008,.035,wb-arch*2,m.stripe,side*(W+.008),floor+.12,0,.003);
  // Hood geometry is converted to true hinge-local coordinates once complete.
  for(const g of hoods){const pivot=g.userData.hinge;g.position.copy(pivot);for(const o of g.children)o.position.sub(pivot);}

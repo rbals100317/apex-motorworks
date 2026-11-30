@@ -8,7 +8,7 @@ export function fasciaMap(l,front){
   if(!cache.has(t)){let lo=0,hi=1;for(let i=0;i<16;i++){const mid=(lo+hi)/2;if(l.sidePoint(z,mid,1)[1]<bottom+(top-bottom)*t)lo=mid;else hi=mid;}cache.set(t,l.sidePoint(z,(lo+hi)/2,1));}
   const edge=cache.get(t),x=q*edge[0],blend=Math.max(0,(t-.68)/.32)**2;
   const y=edge[1]+(l.deckY(x,z)-edge[1]-q*q*(l.deckY(edge[0],z)-edge[1]))*blend;
-  const bulge=(l.shape.boxy?.012:.042)*Math.sin(t*Math.PI)*(1-q*q);
+  const bulge=(l.shape.boxy?.012:.052)*Math.sin(t*Math.PI)*(1-q*q)+(!l.shape.boxy?.022:0)*Math.sin(t*Math.PI*2)*(1-q*q)*Math.cos(q*Math.PI*1.4);
   return[x,y,l.surfaceZ(x,z)+sign*(bulge-depth)];
  };
 }
@@ -22,7 +22,8 @@ export function buildFascias(ctx,body){
   const duct=(name,points)=>{const outline=round(points);holes.push(outline);ducts.push({name,outline});};
   if(front){
    const sports=!shape.boxy&&!shape.spare;
-   duct('중앙 냉각 흡기구',sports?[[-.53,.27],[-.43,.55],[.43,.55],[.53,.27],[.39,.12],[-.39,.12]]:[[-.58,.16],[-.58,.49],[.58,.49],[.58,.16]]);
+   const mouth=c.body==='roadster'?[[-.61,.27],[-.5,.48],[0,.53],[.5,.48],[.61,.27],[.4,.12],[-.4,.12]]:l.shape.angular?[[-.53,.2],[-.5,.43],[.5,.43],[.53,.2]]:l.shape.roundNose?[[-.5,.17],[-.47,.48],[.47,.48],[.5,.17]]:sports?[[-.52,.26],[-.39,.55],[.39,.55],[.52,.26],[.35,.12],[-.35,.12]]:[[-.58,.16],[-.55,.49],[.55,.49],[.58,.16]];
+   duct('중앙 냉각 흡기구',mouth);
    if(c.body!=='roadster')for(const side of [-1,1])duct('브레이크 냉각 덕트',[[side*.66,.18],[side*.63,.52],[side*.87,.55],[side*.92,.23]]);
    if(shape.boxy||['sedan','suv','wagon'].includes(c.body))duct('상부 라디에이터 그릴',[[-.4,.66],[-.4,.88],[.4,.88],[.4,.66]]);
    for(const side of [-1,1]){

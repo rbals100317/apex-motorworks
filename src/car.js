@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {carbonTexture,microTexture} from './materials.js';
+import {createCarMaterials} from './car-materials.js';
 import {restoreComponentVisibility} from './part-info.js';
 import {DEFAULT} from './config.js';
 import {vehicleLayout} from './vehicle-layout.js';
@@ -7,14 +7,11 @@ import {modelKit} from './model-kit.js';
 import {buildCockpit} from './cockpit-model.js';
 import {buildBody} from './bodywork.js';
 import {buildMechanicals,buildWheels} from './mechanicals.js';
+import {setRenderBatching} from './render-batches.js';
 const vec=a=>new THREE.Vector3(...a);
 export function makeCar(input,low=false){
  const c={...DEFAULT,...input},l=vehicleLayout(c),k=modelKit(low),root=new THREE.Group(),parts=[],wheels=[],doors=[],hoods=[],brakeLights=[],rig={needles:[],pedals:[],pulleys:[]};
- const std=(color,metalness=.2,roughness=.5,extra={})=>new THREE.MeshStandardMaterial({color,metalness,roughness,side:THREE.DoubleSide,...extra});
- const carbon=carbonTexture(),micro=low?null:microTexture();
- const paint=new THREE.MeshPhysicalMaterial({color:c.finish==='carbon'?'#a2a7aa':c.color,metalness:c.finish==='metallic'?.62:c.finish==='carbon'?.45:.24,roughness:c.finish==='matte'?.78:.27,clearcoat:c.finish==='matte'?0:1,clearcoatRoughness:.12,side:THREE.DoubleSide,map:c.finish==='carbon'?carbon:null,roughnessMap:c.finish==='carbon'?null:micro});
- if(c.finish==='pearl'){paint.iridescence=.42;paint.iridescenceIOR=1.33;paint.roughness=.22;}
- const m={paint,display:std('#132d39',.1,.18,{emissive:'#24586a',emissiveIntensity:.4}),opticGlass:std('#b9d3dd',.08,.08,{transparent:true,opacity:.18,depthWrite:false}),redGlass:std('#b51a28',.12,.12,{transparent:true,opacity:.24,depthWrite:false}),carbon:std('#757d83',.4,.36,{map:carbon}),trim:std(c.trimMaterial==='aluminum'?'#b5bec3':c.trimMaterial==='black'?'#11171b':'#727a83',.7,.32,{map:c.trimMaterial==='carbon'?carbon:null}),dark:std('#12191e',.1,.7),seal:std('#0b1013',0,.96),rubber:std('#15191c',0,.94),tread:std('#0a0d0f',0,.98),sidewall:std('#343a3d',0,.86),cast:std('#96a3ab',.72,.57,{roughnessMap:micro,bumpMap:micro,bumpScale:.0006}),weld:std('#6b6975',.8,.37),copper:std('#bf8356',.86,.32),fuelRail:std('#557c8d',.78,.32),chrome:std('#c1cbd0',.93,.23),darkMetal:std('#39454d',.83,.32),wheel:std(c.wheelColor,.86,.27),disc:std(c.brakeMaterial==='steel'?'#a0a6a8':c.brakeMaterial==='carbon'?'#363a3e':'#777d80',.72,.46),caliper:std(c.caliperColor,.5,.33),camCover:std(c.caliperColor,.55,.37),exhaust:std('#9a8d7c',.88,.31),coupler:std('#3b5777',.1,.65),hose:std('#24292a',0,.85),spring:std('#c8b064',.65,.3),damper:std('#996e3f',.65,.36),upholstery:std('#41484d',0,.95,{roughnessMap:micro}),leather:std('#252c30',0,.89,{roughnessMap:micro}),stitch:std('#b2a38a',0,.9),battery:std('#346875',.6,.4),cable:std('#df7934',.05,.65),reservoir:std('#c9d2cd',.08,.55),frame:std(({steel:'#6f7b85',aluminum:'#b1bfc9',carbon:'#323c41',titanium:'#89919e',magnesium:'#a3ada9',chromoly:'#6b7983',kevlar:'#8c805d'}[c.material]),.7,.4),stripe:std(c.stripeColor,.3,.34),lamp:std('#d3eff2',.12,.2,{emissive:'#b4d7df',emissiveIntensity:1.6}),rearLamp:std('#aa161e',.2,.24,{emissive:'#ff1a18',emissiveIntensity:1.3}),amber:std('#e5a34e',.1,.25,{emissive:'#ff6d12',emissiveIntensity:.6}),lens:std('#9fb5bc',.4,.13,{transparent:true,opacity:.65,depthWrite:false}),mirror:new THREE.MeshPhysicalMaterial({color:'#a1b3bf',metalness:1,roughness:.08,side:THREE.DoubleSide}),glass:new THREE.MeshPhysicalMaterial({color:new THREE.Color('#87a6b4').multiplyScalar(1-c.windowTint/160),metalness:.27,roughness:.11,clearcoat:1,transparent:true,opacity:.24+c.windowTint*.005,depthWrite:false,side:THREE.DoubleSide})};
+ const {m,textures}=createCarMaterials(c,low);
  function part(category,name){const g=new THREE.Group();g.name=name;g.userData.category=category;parts.push(g);root.add(g);return g;}
  const ctx={c,l,k,m,part,root,parts,wheels,doors,hoods,brakeLights,rig,low};
  if(low){m.contactShadow=new THREE.MeshBasicMaterial({color:'#000000',transparent:true,opacity:.025,depthWrite:false,side:THREE.DoubleSide});const shadow=part('shadow','Soft contact shadow');for(let i=0;i<8;i++){const o=k.mesh(shadow,new THREE.CircleGeometry(1,28),m.contactShadow,0,.009+i*.0001,0);o.rotation.x=-Math.PI/2;o.scale.set(l.W*(1.07-i*.025),l.L*(1.02-i*.027),1);o.castShadow=false;}}
@@ -25,7 +22,7 @@ export function makeCar(input,low=false){
  k.batch(root);
  root.traverse(g=>{if(g.userData.detail)g.userData.detailBase=g.position.clone();});
  parts.forEach(g=>{g.userData.base=g.position.clone();g.userData.baseRotation=g.rotation.clone();});
- root.userData={parts,wheels,doors,hoods,wing,brakeLights,config:c,layout:l,rig,materials:m,ownedMaterials:Object.values(m),ownedTextures:[carbon,micro].filter(Boolean)};
+ root.userData={parts,wheels,doors,hoods,wing,brakeLights,config:c,layout:l,rig,materials:m,ownedMaterials:Object.values(m),textures,ownedTextures:Object.values(textures).filter(Boolean)};
  setCarView(root,{});
  return root;
 }
@@ -76,6 +73,7 @@ function buildFormula({c,l,k,m,part,rig}){
  for(const s of [-1,1])box(g,.025,.19,.37,m.paint,s*W*.95,floor+.14,L-.05,.012);
 }
 export function setCarView(car,{exploded=0,wireframe=false,open=false,cutaway=false,isolate=null}={}){
+ setRenderBatching(car,false);
  restoreComponentVisibility(car);
  const d=car.userData;
  car.traverse(g=>{if(!g.userData.detailBase)return;g.position.copy(g.userData.detailBase);const id=g.userData.detail.id;if(/^(pistons-|camshafts-|crankshaft$)/.test(id))g.visible=exploded>0||isolate==='engine';let lift=0;if(id.startsWith('cylinder-head-'))lift=.35;else if(id.startsWith('cylinder-block-'))lift=.12;else if(id.startsWith('camshafts-'))lift=.24;else if(id==='intake')lift=.56;else if(id==='crankshaft')lift=-.1;else if(id==='crankcase')lift=-.04;g.position.y+=exploded*lift;});
@@ -86,6 +84,7 @@ export function setCarView(car,{exploded=0,wireframe=false,open=false,cutaway=fa
  for(const material of d.ownedMaterials||[])material.wireframe=wireframe;
  for(const {group,side,rear}of d.doors){if(open){const kind=rear?'standard':d.config.doors;if(kind==='scissor')group.rotation.x=.95;else if(kind==='butterfly'){group.rotation.x=.55;group.rotation.z=side*.68;}else if(kind==='gullwing')group.rotation.z=side*1.0;else group.rotation.y=-side*1.05;}}
  for(const g of d.hoods)if(open)g.rotation.x=g.userData.hoodDirection*.72;
+ setRenderBatching(car,!exploded&&!wireframe&&!cutaway&&!isolate);
 }
 export function animateCar(car,s,dt){
  const d=car.userData,rig=d.rig||{};

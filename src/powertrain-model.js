@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import {precisionKit} from './precision-kit.js';
 export function buildAncillaries(ctx,engine){
  const {c,l,k,m,part,low}=ctx,{L,W,wb,R,floor,belt,engineZ:ez}=l,p=precisionKit(k,m,low),bottom=engine.bottom,frameY=floor+.08;
- const cooling=part('cooling','Radiator, fan and coolant circuit'),radZ=L-.23,radY=Math.max(floor+.24,belt-.27),radW=Math.min(W*1.15,.84),radH=Math.min(.37,.19+c.radiator*.045),radD={single:.065,dual:.09,triple:.125}[c.radiatorCore];
+ const cooling=part('cooling','Radiator, fan and coolant circuit'),radZ=L-.23,radW=Math.min(W*1.15,.84),radD={single:.065,dual:.09,triple:.125}[c.radiatorCore];
+ const radCeiling=Math.min(...[-.6,-.4,0,.4,.6].flatMap(q=>[-1,1].map(s=>l.deckY(q*radW,radZ+s*(radD*.5+.025)))))-.025;
+ const radH=Math.min(.37,.19+c.radiator*.045,Math.max(.12,(radCeiling-floor-.11)/1.12));
+ const radY=Math.min(Math.max(floor+.24,belt-.27),radCeiling-radH*.55-.04);
  const radiator=p.assembly(cooling,'radiator','라디에이터 · 팬 슈라우드');
  k.box(radiator,radW,radH,radD,m.darkMetal,0,radY,radZ,.01);
  for(const s of [-1,1]){

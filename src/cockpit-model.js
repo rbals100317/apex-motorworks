@@ -2,12 +2,15 @@ import * as THREE from 'three';
 import {precisionKit} from './precision-kit.js';
 import {surfaceKit} from './surface-kit.js';
 import {buildSeat} from './interior-detail.js';
+import {buildCabinShell,cabinFloorPoint} from './cabin-shell.js';
+import {buildRearCabin} from './rear-cabin.js';
 
 export function buildCockpit(ctx){
  const {c,l,k,m,part,low,rig}=ctx,p=precisionKit(k,m,low),s=surfaceKit(k,low),{floor,belt,roof,frontBase,rearBase,roofFront,roofRear,baseW,roofW,shape}=l;
  const g=part('interior','Sculpted cockpit, trim and controls'),floorY=Math.max(floor+.11,belt-.41),seatZ=Math.max(rearBase+.23,frontBase-.72),seatX=Math.min(.38,baseW*.51),dashZ=frontBase-.12,sx=-seatX,sy=belt+.035,sz=frontBase-.32;
  const shell=p.assembly(g,'cockpit-floor','성형 카펫 · 터널 · 풋레스트');
- k.grid(shell,low?18:32,low?12:22,(u,v)=>{const x=(u*2-1)*baseW*.96,z=rearBase+(frontBase-rearBase)*v,tunnel=.072*Math.exp(-((x/.115)**4));return[x,floorY-.03+tunnel+.025*Math.abs(u*2-1)**8,z];},m.leather);
+ k.grid(shell,low?18:32,low?12:22,(u,v)=>cabinFloorPoint(l,u*2-1,rearBase+(frontBase-rearBase)*v),m.leather);
+ buildCabinShell(ctx,g);
  for(const side of [-1,1]){
   const x=side*seatX;const mat=k.box(shell,.31,.009,.47,m.dark,x,floorY-.015,seatZ+.26,.035);for(let i=0;i<5;i++)k.rod(shell,[x-.13+i*.065,floorY-.009,seatZ+.12],[x-.13+i*.065,floorY-.009,seatZ+.44],.001,m.darkMetal);
  }
@@ -68,10 +71,10 @@ export function buildCockpit(ctx){
    p.fastener(belts,route[0],'z',.007);
   }
  }
- if(shape.fourDoor){k.box(g,baseW*1.58,.11,.34,m.leather,0,floorY+.115,rearBase+.2,.05);k.box(g,baseW*1.58,.34,.10,m.leather,0,floorY+.3,rearBase+.045,.04);for(const side of [-1,1])k.box(g,.19,.10,.07,m.leather,side*seatX,floorY+.52,rearBase+.02,.025);}
+ buildRearCabin(ctx,g,seatZ,seatX);
  if(!shape.open){
   const overhead=p.assembly(g,'overhead-trim','헤드라이너 · 선바이저 · 룸미러');
-  if(!shape.targa)k.grid(overhead,low?12:20,8,(u,v)=>[(v*2-1)*roofW*.94,roof-.024+.036*Math.sin(v*Math.PI),roofRear+(roofFront-roofRear)*u],m.leather,true);
+  if(!shape.targa)k.grid(overhead,low?12:20,12,(u,v)=>{const a=l.roofPoint(roofRear+(roofFront-roofRear)*u,v);a[0]*=.99;a[1]-=.019;return a;},m.leather,true);
   for(const side of [-1,1])k.box(overhead,.24,.012,.115,m.leather,side*baseW*.48,roof-.042,roofFront-.075,.018);
   const mirrorZ=frontBase+(roofFront-frontBase)*.8;k.rod(overhead,[0,roof-.035,mirrorZ],[0,roof-.11,mirrorZ-.025],.006,m.darkMetal);k.box(overhead,.17,.055,.024,m.dark,0,roof-.119,mirrorZ-.033,.015);k.box(overhead,.15,.039,.003,m.mirror,0,roof-.119,mirrorZ-.047,.01);
  }

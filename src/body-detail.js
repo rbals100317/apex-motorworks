@@ -12,7 +12,9 @@ export function detailDoor(ctx,g,z0,z1,side){
  for(const t of [0,1])k.grid(g,low?16:32,2,(u,v)=>{const q=edge(z0+(z1-z0)*u,t);return[q[0]-side*.045*v,q[1]-.008*v,q[2]];},m.paint,side>0);
  const card=p.assembly(g,id+'-trim',`${position} 도어 카드 · 스피커 · 스위치`);
  const point=(z,t)=>{const q=edge(z,t);return[q[0]-side*(.049+.008*Math.sin(t*Math.PI)),q[1],q[2]];};
- k.grid(card,low?14:30,low?12:24,(u,v)=>point(z0+.018+(z1-z0-.036)*u,.055+v*.87),m.leather,side>0);
+ k.grid(card,low?14:30,low?12:24,(u,v)=>point(z0+.004+(z1-z0-.008)*u,.015+v*.97),m.leather,side>0);
+ for(const z of [z0+.004,z1-.004])k.grid(card,low?16:28,2,(u,v)=>{const a=point(z,.015+u*.97),b=edge(z,.015+u*.97);b[0]-=side*.044;return a.map((x,i)=>x+(b[i]-x)*v);},m.leather);
+ for(const t of [.015,.985])k.grid(card,low?16:28,2,(u,v)=>{const z=z0+.004+(z1-z0-.008)*u,a=point(z,t),b=edge(z,t);b[0]-=side*.044;return a.map((x,i)=>x+(b[i]-x)*v);},m.leather);
  for(const t of [.39,.8])k.pipe(card,Array.from({length:12},(_,i)=>{const a=point(z0+.035+i*(z1-z0-.07)/11,t);a[0]-=side*.002;return a;}),.0016,m.stitch,28);
  const inner=side*(l.width(mid)*.96-.076),armY=belt-.24;
  k.pipe(card,[[inner,armY-.012,z0+.08],[inner-side*.035,armY+.008,mid],[inner-side*.04,armY+.035,z1-.1]],.025,m.leather,24);
@@ -24,8 +26,8 @@ export function detailDoor(ctx,g,z0,z1,side){
  for(let row=-3;row<=3;row++)for(let col=-3;col<=3;col++)if(row*row+col*col<11)k.cyl(card,.0022,.001,m.chrome,speaker[0]-side*.006,speaker[1]+row*radius*.23,speaker[2]+col*radius*.23,'x',5);
  // A swept flush exterior handle follows the shoulder, with a small inset.
  const handleBase=edge(z0+Math.min(.16,(z1-z0)*.3),.84),h=p.assembly(g,id+'-handle',`${position} 외측 핸들 · 잠금장치`);
- k.box(h,.012,.029,.137,m.seal,handleBase[0]+side*.003,handleBase[1],handleBase[2],.012);
- k.box(h,.015,.019,.113,m.chrome,handleBase[0]+side*.01,handleBase[1]+.002,handleBase[2],.008);
+ const exteriorHandleZ= z0+Math.min(.16,(z1-z0)*.3);
+ for(const [radius,material,offset,length]of [[.011,m.seal,.002,.135],[.0065,m.chrome,.012,.113]])k.pipe(h,Array.from({length:13},(_,i)=>{const q=edge(exteriorHandleZ+(i/12-.5)*length,.84);q[0]+=side*offset;return q;}),radius,material,24);
  p.fastener(h,[handleBase[0]+side*.019,handleBase[1],handleBase[2]-.047],side<0?'-x':'x',.0035);
  // Latch and two hinges are part of the movable panel, so they cannot float
  // when a gullwing, scissor or conventional door is opened.
@@ -50,7 +52,7 @@ export function finishBody(ctx,body,cabin){
  k.grid(trim,low?20:40,3,(u,v)=>{const x=(u*2-1)*baseW*.96,z=frontBase+.012+v*.055;return[x,l.deckY(x,z)+.001,z];},m.dark);
  for(let i=0;i<(low?17:31);i++){const x=(i/((low?17:31)-1)*2-1)*baseW*.85;k.rod(trim,[x,l.deckY(x,frontBase+.025)+.003,frontBase+.02],[x,l.deckY(x,frontBase+.045)+.003,frontBase+.049],.0024,m.darkMetal);}
  if(!shape.open&&!shape.targa){
-  for(const side of [-1,1])k.pipe(trim,Array.from({length:14},(_,i)=>{const z=roofRear+(roofFront-roofRear)*i/13;return[side*roofW*(1-.04*(1-i/13)),roof+.001,z];}),.005,m.seal,40);
+  for(const side of [-1,1])k.pipe(trim,Array.from({length:14},(_,i)=>{const a=l.roofPoint(roofRear+(roofFront-roofRear)*i/13,side>0?1:0);a[1]+=.001;return a;}),.005,m.seal,40);
  }
  const details=p.assembly(body,'body-hardware','패널 실링 · 펜더 고정부 · 주유구');
  for(const side of [-1,1]){

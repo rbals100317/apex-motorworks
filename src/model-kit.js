@@ -8,7 +8,7 @@ export function modelKit(low){
  function mesh(g,geo,mat,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m);return m;}
  function box(g,w,h,d,m,x=0,y=0,z=0,r=.025){const geo=low&&Math.min(w,h,d)<.12?new THREE.BoxGeometry(Math.max(.001,w),Math.max(.001,h),Math.max(.001,d)):new RoundedBoxGeometry(Math.max(.001,w),Math.max(.001,h),Math.max(.001,d),low?1:2,Math.min(r,w/4,h/4,d/4));return mesh(g,geo,m,x,y,z);}
  function cyl(g,r,h,m,x=0,y=0,z=0,axis='y',s=seg,r2=r){const o=mesh(g,new THREE.CylinderGeometry(r2,r,Math.max(.001,h),s),m,x,y,z);if(axis==='x')o.rotation.z=Math.PI/2;if(axis==='z')o.rotation.x=Math.PI/2;return o;}
- function rod(g,a,b,r,m){const d=V(b).sub(V(a)),o=cyl(g,r,d.length(),m);o.position.copy(V(a).add(V(b)).multiplyScalar(.5));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return o;}
+ function rod(g,a,b,r,m,segments=low&&r<=.002?6:seg){const d=V(b).sub(V(a)),o=cyl(g,r,d.length(),m,0,0,0,'y',segments);o.position.copy(V(a).add(V(b)).multiplyScalar(.5));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return o;}
  function pipe(g,points,r,m,steps=24){return mesh(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(V)),low?Math.max(8,Math.floor(steps*.5)):steps,r,low?5:8,false),m);}
  function sphere(g,r,m,x,y,z){return mesh(g,new THREE.SphereGeometry(r,low?8:16,low?6:12),m,x,y,z);}
  function ring(g,r,t,m,x,y,z,axis='z',arc=Math.PI*2){const o=mesh(g,new THREE.TorusGeometry(r,t,low?4:8,low?20:56,arc),m,x,y,z);if(axis==='x')o.rotation.y=Math.PI/2;if(axis==='y')o.rotation.x=Math.PI/2;return o;}
