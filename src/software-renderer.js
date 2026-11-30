@@ -10,7 +10,7 @@ export class SoftwareRenderer{
   const bg=scene.background?.clone()||new THREE.Color('#202a30');bg.convertLinearToSRGB();const br=bg.r*255,bgG=bg.g*255,bb=bg.b*255;
   for(let i=0;i<w*h;i++){data[i*4]=br;data[i*4+1]=bgG;data[i*4+2]=bb;data[i*4+3]=255;}
   scene.updateMatrixWorld();camera.updateMatrixWorld();
-  const view=camera.matrixWorldInverse,proj=camera.projectionMatrix.elements,sx=proj[0]*w/2,sy=proj[5]*h/2,far=scene.fog?.far||2000,near=.1;
+  const view=camera.matrixWorldInverse,proj=camera.projectionMatrix.elements,sx=proj[0]*w/2,sy=proj[5]*h/2,far=scene.fog?.far||2000,near=camera.near||.1;
   const sun=new THREE.Vector3(.45,.8,.55).normalize().transformDirection(view),rim=new THREE.Vector3(-.6,.4,-.7).normalize().transformDirection(view),mv=new THREE.Matrix4(),normalMatrix=new THREE.Matrix3(),world=new THREE.Matrix4(),instance=new THREE.Matrix4(),transparent=[],particles=[];
   const colors=new Map(),normal=new THREE.Vector3(),vdir=new THREE.Vector3(),half=new THREE.Vector3();
   const linear=v=>v<=.0031308?v*12.92:1.055*Math.pow(Math.max(0,v),1/2.4)-.055;

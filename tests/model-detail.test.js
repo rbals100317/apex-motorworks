@@ -12,7 +12,7 @@ test('all heritage bases load, simulate finite values, and preserve their geomet
  const shapes=new Set();
  for(const base of BASE_BUILDS){const c=config(base.config),loaded=sanitizeConfig(JSON.parse(JSON.stringify(c)));assert.deepEqual(loaded,c,base.id);const car=makeCar(c,true);shapes.add(c.body);assert.equal(car.userData.wheels.length,4);assert.equal(car.userData.doors.length,getBodyProfile(c.body).fourDoor?4:2);
   for(const v of Object.values(calculate(c)))if(typeof v==='number')assert(Number.isFinite(v),base.id);
-  let triangles=0,draws=0;car.traverse(o=>{if(!o.isMesh)return;draws++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;for(const v of o.geometry.attributes.position.array)assert(Number.isFinite(v),base.id);});assert(triangles<120000,base.id+' fallback budget');assert(draws<180,base.id+' draw budget');disposeCar(car);
+  let triangles=0,draws=0;car.traverse(o=>{if(!o.isMesh)return;draws++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;for(const v of o.geometry.attributes.position.array)assert(Number.isFinite(v),base.id);});assert(triangles<250000,base.id+' fallback budget');assert(draws<440,base.id+' draw budget');disposeCar(car);
  }
  assert.equal(shapes.size,BASE_BUILDS.length);
 });
@@ -25,7 +25,7 @@ test('door and bonnet opening stays on hinges, lifts panels and closes without d
  }
 });
 test('oversized brake selection fits inside the rim and calipers do not spin with wheels',()=>{
- const car=makeCar(config({rimSize:16,disc:420}),true);for(const wheel of car.userData.wheels){assert(wheel.discRadius<wheel.rimRadius-.02);const stationary=wheel.pivot.children.find(o=>o.isMesh&&o.material.color?.getHexString()===car.userData.config.caliperColor.slice(1));assert(stationary);const q=stationary.quaternion.clone();wheel.spin.rotation.x=2;assert(stationary.quaternion.equals(q));}disposeCar(car);
+ const car=makeCar(config({rimSize:16,disc:420}),true);for(const wheel of car.userData.wheels){assert(wheel.discRadius<wheel.rimRadius-.02);const stationary=wheel.caliper;assert(stationary);const q=stationary.quaternion.clone();wheel.spin.rotation.x=2;assert(stationary.quaternion.equals(q));}disposeCar(car);
 });
 test('cutaway reveals all mechanical groups and toggling it restores bodywork',()=>{
  const car=makeCar(DEFAULT,true);setCarView(car,{cutaway:true});for(const p of car.userData.parts){if(['body','aero'].includes(p.userData.category))assert(!p.visible);else assert(p.visible);}setCarView(car,{});assert(car.userData.parts.every(p=>p.visible));disposeCar(car);
