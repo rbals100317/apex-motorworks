@@ -1,10 +1,11 @@
+import {getBodyProfile} from './platforms.js';
 import {DEFAULT} from './config.js';
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function calculate(input){
  const c={...DEFAULT,...input};
  const electric=c.powertrain!=='ice', combustion=c.powertrain!=='ev';
  const density={steel:1,aluminum:.7,carbon:.45,titanium:.6,magnesium:.55,chromoly:.83,kevlar:.48}[c.material];
- const frame={monocoque:1,spaceframe:1.08,ladder:1.5,backbone:1.17,honeycomb:.8}[c.chassis];
+ const frame={monocoque:1,spaceframe:1.08,ladder:1.5,backbone:1.17,honeycomb:.8,carbonTub:.73,extruded:.88,skateboard:1.13,perimeter:1.35,raceTub:.69}[c.chassis];
  const bodyScale=(c.length*c.width)/(4.5*1.95);
  const cylinders={I3:3,I6:6,F4:4,W16:16,I4:4,F6:6,V6:6,V8:8,V10:10,V12:12,V16:16}[c.engine];
  const boost=c.aspiration==='na'?1:1+c.boost*({turbo:.72,twin:.83,super:.63,quad:.94}[c.aspiration]);
@@ -13,12 +14,12 @@ export function calculate(input){
  const hp=engineHp+electricHp;
  const engineMass=combustion?65+cylinders*10+c.displacement*13+(c.aspiration==='na'?0:34):0;
  const batteryMass=electric?c.battery*({nmc:5.4,lfp:6.6,solid:3.8}[c.batteryChemistry])+c.motorCount*({pmsm:18,induction:24,axial:13}[c.motorType]):0;
- const mass=420+240*density*frame*bodyScale+190*({steel:1,aluminum:.67,carbon:.4,fiberglass:.62,kevlar:.44,magnesium:.53}[c.panelMaterial])*bodyScale+engineMass+batteryMass+c.radiator*7+(c.drive==='AWD'?65:0)+(c.wing==='none'?0:9)+c.rimSize*2+(c.suspension==='active'?35:0)+({single:0,dual:5,triple:12}[c.radiatorCore])+(combustion&&c.oilCooler?7:0)+4*({alloy:3,forged:0,magnesium:-1.8,carbon:-3.5}[c.wheelMaterial])+({suv:200,pickup:140,formula:-150,prototype:-60,sedan:60,muscle:60}[c.body]||0);
+ const mass=420+240*density*frame*bodyScale+190*({steel:1,aluminum:.67,carbon:.4,fiberglass:.62,kevlar:.44,magnesium:.53}[c.panelMaterial])*bodyScale+engineMass+batteryMass+c.radiator*7+(c.drive==='AWD'?65:0)+(c.wing==='none'?0:9)+c.rimSize*2+(c.suspension==='active'?35:0)+({single:0,dual:5,triple:12}[c.radiatorCore])+(combustion&&c.oilCooler?7:0)+4*({alloy:3,forged:0,magnesium:-1.8,carbon:-3.5}[c.wheelMaterial])+(getBodyProfile(c.body).mass||0);
  const frontWeight=combustion?({front:.57,mid:.43,rear:.36}[c.enginePosition]):.49;
  const area=c.width*(.76+c.roofHeight)*.83;
  const wingFactor={none:0,street:.35,gt:.8,formula:1.2,swan:1,longtail:.95}[c.wing];
  const cl=.03+wingFactor*(.35+c.wingAngle*.024)*(c.wingWidth/150)+c.splitter*.009+c.canards*.045+c.diffuser*.09+(c.flatFloor?.15:0)+(c.spoiler==='none'?0:.08)+(c.sideSkirt==='venturi'?.16:c.sideSkirt==='blade'?.04:0)+(c.body==='formula'?.3:c.body==='prototype'?.25:0);
- const cd={supercar:.29,gt:.31,hatch:.37,roadster:.41,fastback:.3,sedan:.32,muscle:.38,suv:.42,pickup:.46,prototype:.28,formula:.61}[c.body]+wingFactor*(.02+c.wingAngle*.0018)+c.canards*.005+c.duct*.00045+(c.flatFloor?-.018:0)+(c.rideHeight-12)*.0015+(c.hood==='scoop'?.014:0);
+ const cd=getBodyProfile(c.body).cd+wingFactor*(.02+c.wingAngle*.0018)+c.canards*.005+c.duct*.00045+(c.flatFloor?-.018:0)+(c.rideHeight-12)*.0015+(c.hood==='scoop'?.014:0);
  const tireGrip={comfort:.88,sport:1.04,semi:1.18,slick:1.32,wet:1.02,offroad:.9,intermediate:1.1}[c.tire];
  const balance=1-Math.abs(c.spring-75)*.0012-Math.abs(c.camber+1.8)*.022+({double:.03,macpherson:-.03,multilink:.02,active:.065,pushrod:.05}[c.suspension]);
  const grip=tireGrip*(.85+c.tireWidth/1900)*balance*(1-Math.abs(c.tirePressure-2.3)*.13);

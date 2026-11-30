@@ -39,3 +39,12 @@
  .recommendation-heading{margin:0}
  .settings-footer{grid-row:3}
 }
+/* Vehicle foundations gallery */
+.base-launch{margin:0 0 18px;font-size:.84rem;min-height:38px;border-color:#8a573c;color:#f1b48c;background:#50342622}
+.platform-modal{width:min(1120px,94vw);max-height:92vh}
+.platform-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:26px}
+.platform-card{border:1px solid #38444b;background:linear-gradient(145deg,#28343d,#1c252d);border-radius:12px;overflow:hidden}
+.platform-illustration{display:block;width:100%;height:135px;background:radial-gradient(ellipse at 50% 90%,#44536155,transparent 70%)}
+.platform-copy{padding:8px 20px 18px}.platform-copy small{color:#e2a57e;font-size:.81rem}.platform-copy h3{font:600 1.55rem 'Barlow Condensed',sans-serif;letter-spacing:.04em;margin:7px 0}
+.platform-copy p{font-size:.88rem;line-height:1.65;color:#bac6cf;margin:8px 0;min-height:46px}.platform-spec{font-size:.8rem;color:#94a8b8;margin:13px 0}.platform-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}.platform-actions a{font-size:.81rem;color:#b7c9d4;text-underline-offset:4px}.platform-actions .button{font-size:.87rem;min-height:37px}
+@media(max-width:720px){.platform-grid{grid-template-columns:1fr}.platform-modal{padding:22px}.platform-illustration{height:125px}}
