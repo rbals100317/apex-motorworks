@@ -49,7 +49,7 @@ export function buildChassis(ctx){
   for(const side of [-1,1]){
    const a=[side*W*.56,y+.06,z-.19],b=[side*W*.56,y+.06,z+.19];beam(cradles,k,p,m.frame,a,b,.065,.07);
    beam(cradles,k,p,m.frame,[0,y+.04,z],[side*W*.56,y+.06,z-.16],.065,.07);beam(cradles,k,p,m.frame,[0,y+.04,z],[side*W*.56,y+.06,z+.16],.065,.07);
-   const topY=Math.max(R+.15,belt-.12)+.08,x=side*W*.64;
+   const topY=c.body==='formula'?Math.max(R+.15,belt-.12)+.08:l.suspensionTop(z),x=side*W*.64;
    const outline=[[-.09,0],[-.07,topY-y-.025],[-.025,topY-y+.015],[.025,topY-y+.015],[.07,topY-y-.025],[.09,0]];
    const bracket=p.plate(cradles,outline,[[0,(topY-y)*.55,.028]],.019,m.cast,[x,y,z]);
    for(const dz of [-.13,.13]){tube(cradles,k,p,m,[side*W*.56,y+.08,z+dz],[x,topY-.03,z],.017);p.joint(cradles,[side*W*.56,y+.08,z+dz],.024,'z');}

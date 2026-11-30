@@ -5,11 +5,12 @@ const displayColor=v=>{const x=Math.max(0,Math.min(1,v))*4096,i=Math.floor(x);re
 // CPU fallback with a depth buffer and interpolated vertex lighting. It uses
 // the same meshes as WebGL and correctly occludes internal parts behind panels.
 export class SoftwareRenderer{
- constructor(){this.domElement=document.createElement('canvas');this.ctx=this.domElement.getContext('2d',{alpha:false});this.shadowMap={enabled:false,mapSize:{set(){}}};this.isSoftware=true;this.ratio=1;this.toneMappingExposure=1;this.geometryCache=new WeakMap();this.info={render:{calls:0,triangles:0}};this.setSize(800,600);}
+ constructor(){this.domElement=document.createElement('canvas');this.ctx=this.domElement.getContext('2d',{alpha:false});this.shadowMap={enabled:false,mapSize:{set(){}}};this.isSoftware=true;this.ratio=1;this.toneMappingExposure=1;this.geometryCache=new WeakMap();this.occlusionCulling=true;this.info={render:{calls:0,triangles:0,occluded:0}};this.setSize(800,600);}
  setPixelRatio(){}
  setSize(w,h){const factor=Math.min(1,760/w),width=Math.max(1,Math.round(w*factor)),height=Math.max(1,Math.round(h*factor));if(width===this.width&&height===this.height)return;this.width=width;this.height=height;this.domElement.width=width;this.domElement.height=height;this.frame=this.ctx.createImageData(width,height);this.depth=new Float32Array(width*height);}
  render(scene,camera){
-  const w=this.width,h=this.height,data=this.frame.data,depth=this.depth,cache=this.geometryCache,info=this.info.render;info.calls=info.triangles=0;depth.fill(Infinity);
+  const w=this.width,h=this.height,data=this.frame.data,depth=this.depth,cache=this.geometryCache,info=this.info.render;info.calls=info.triangles=info.occluded=0;depth.fill(Infinity);
+  const tileSize=12,tilesX=Math.ceil(w/tileSize),tilesY=Math.ceil(h/tileSize);if(this.tileDepth?.length!==tilesX*tilesY)this.tileDepth=new Float32Array(tilesX*tilesY);const tileDepth=this.tileDepth;let occlusionReady=false;
   const bg=scene.background?.clone()||new THREE.Color('#202a30');bg.convertLinearToSRGB();const br=bg.r*255,bgG=bg.g*255,bb=bg.b*255;
   for(let i=0;i<w*h;i++){data[i*4]=br;data[i*4+1]=bgG;data[i*4+2]=bb;data[i*4+3]=255;}
   scene.updateMatrixWorld();camera.updateMatrixWorld();
@@ -18,6 +19,15 @@ export class SoftwareRenderer{
   const colors=new Map(),normal=new THREE.Vector3(),vdir=new THREE.Vector3(),half=new THREE.Vector3();
   function materialData(mat){if(colors.has(mat.uuid))return colors.get(mat.uuid);const color=mat.color?.clone()||new THREE.Color('#888888');if(mat.map&&!mat.map.userData.effectTexture)color.multiplyScalar(.34);const e=mat.emissive?.clone().multiplyScalar(Math.min(1.5,mat.emissiveIntensity||0))||new THREE.Color(0);const out={color,e,rough:mat.roughness??.7,metal:mat.metalness||0,basic:mat.isMeshBasicMaterial};colors.set(mat.uuid,out);return out;}
   const transform=(x,y,z,a)=>[a[0]*x+a[4]*y+a[8]*z+a[12],a[1]*x+a[5]*y+a[9]*z+a[13],a[2]*x+a[6]*y+a[10]*z+a[14]];
+  // A tile is an occluder only when EVERY pixel has an opaque depth. Testing
+  // the nearest corner of the whole bounding box makes rejection conservative.
+  function occluded(geo,a){
+   if(!occlusionReady)return false;if(!geo.boundingBox)geo.computeBoundingBox();const box=geo.boundingBox;
+   let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity,nearest=Infinity;
+   for(let i=0;i<8;i++){const x=i&1?box.max.x:box.min.x,y=i&2?box.max.y:box.min.y,z=i&4?box.max.z:box.min.z,px=a[0]*x+a[4]*y+a[8]*z+a[12],py=a[1]*x+a[5]*y+a[9]*z+a[13],d=-(a[2]*x+a[6]*y+a[10]*z+a[14]);if(d<=near)return false;nearest=Math.min(nearest,d);const sxp=w/2+px/d*sx,syp=h/2-py/d*sy;x0=Math.min(x0,sxp);x1=Math.max(x1,sxp);y0=Math.min(y0,syp);y1=Math.max(y1,syp);}
+   const left=Math.max(0,Math.floor(x0/tileSize)),right=Math.min(tilesX-1,Math.floor(x1/tileSize)),top=Math.max(0,Math.floor(y0/tileSize)),bottom=Math.min(tilesY-1,Math.floor(y1/tileSize));if(left>right||top>bottom)return false;
+   for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++)if(tileDepth[y*tilesX+x]+.0001>=nearest)return false;return true;
+  }
   function lit(out,offset,x,y,z,nx,ny,nz,mat,q,cr=1,cg=1,cb=1){normal.set(nx,ny,nz).normalize();vdir.set(-x,-y,-z).normalize();if(normal.dot(vdir)<0)normal.negate();const nd=Math.max(0,normal.dot(sun)),nr=Math.max(0,normal.dot(rim)),up=normal.y*.5+.5;
    half.copy(sun).add(vdir).normalize();const spec=q.basic?0:Math.pow(Math.max(0,normal.dot(half)),8+85*(1-q.rough))*(.12+q.metal*.58+(mat.clearcoat||0)*.25),ambient=q.basic?1:(.31+up*.17+nd*.55+nr*.15)*(scene.userData.softwareLight||1);
    const fresnel=Math.pow(1-Math.max(0,normal.dot(vdir)),3)*q.metal*.1;
@@ -44,6 +54,7 @@ export class SoftwareRenderer{
   function addMesh(o,wm){if(o.userData.skipSoftware)return;const geo=o.geometry,pos=geo.attributes.position;if(!pos)return;mv.multiplyMatrices(view,wm);normalMatrix.getNormalMatrix(mv);const a=mv.elements,nm=normalMatrix.elements;
    if(!geo.boundingSphere)geo.computeBoundingSphere();const bs=geo.boundingSphere,center=transform(bs.center.x,bs.center.y,bs.center.z,a),radius=bs.radius*wm.getMaxScaleOnAxis();
    if(center[2]-radius>-near||center[2]+radius<-far||Math.abs(center[0])*proj[0]>-center[2]+radius*Math.sqrt(1+proj[0]*proj[0])||Math.abs(center[1])*proj[5]>-center[2]+radius*Math.sqrt(1+proj[5]*proj[5])||radius/Math.max(1,-center[2])*sy<1)return;
+   if(occluded(geo,a)){info.occluded++;return;}
    if(o.userData.effectParticle){if(center[2]>=-near)return;particles.push({x:w/2+center[0]/-center[2]*sx,y:h/2-center[1]/-center[2]*sy,z:-center[2],rx:Math.hypot(a[0],a[1],a[2])*sx/-center[2],ry:Math.hypot(a[4],a[5],a[6])*sy/-center[2],mat:o.material});return;}
    const mats=Array.isArray(o.material)?o.material:[o.material],normalAttr=geo.attributes.normal,colorAttr=geo.attributes.color,ix=geo.index?.array,count=ix?ix.length:pos.count,isSingle=mats.length===1;let gi=0;
    let buffers=cache.get(geo);if(!buffers||buffers.count!==pos.count){buffers={count:pos.count,verts:new Float64Array(pos.count*6),projected:new Float64Array(pos.count*6),stamps:new Uint32Array(pos.count),generation:0};cache.set(geo,buffers);}
@@ -58,7 +69,11 @@ export class SoftwareRenderer{
     const first=project(polygon[0]);for(let i=1;i<polygon.length-1;i++){const b=project(polygon[i]),c=project(polygon[i+1]);if(mat.transparent){transparent.push({a:first,b,c,alpha:mat.opacity,z,wire:mat.wireframe});}else raster(first,b,c,1,mat.wireframe);}
    }
   }
-  scene.traverseVisible(o=>{if(o.isInstancedMesh){for(let i=0;i<o.count;i++){o.getMatrixAt(i,instance);world.multiplyMatrices(o.matrixWorld,instance);addMesh(o,world);}}else if(o.isMesh)addMesh(o,o.matrixWorld);});
+  const solid=[],rest=[];scene.traverseVisible(o=>{if(o.isMesh)(o.userData.occluder&&!Array.isArray(o.material)&&!o.material.transparent&&!o.material.wireframe?solid:rest).push(o);});
+  const draw=o=>{if(o.isInstancedMesh){for(let i=0;i<o.count;i++){o.getMatrixAt(i,instance);world.multiplyMatrices(o.matrixWorld,instance);addMesh(o,world);}}else addMesh(o,o.matrixWorld);};
+  solid.forEach(draw);
+  if(this.occlusionCulling&&solid.length){for(let ty=0;ty<tilesY;ty++)for(let tx=0;tx<tilesX;tx++){let max=0;for(let y=ty*tileSize;y<Math.min(h,(ty+1)*tileSize)&&max!==Infinity;y++)for(let x=tx*tileSize;x<Math.min(w,(tx+1)*tileSize);x++){max=Math.max(max,depth[y*w+x]);if(max===Infinity)break;}tileDepth[ty*tilesX+tx]=max;}occlusionReady=true;}
+  rest.forEach(draw);
   transparent.sort((a,b)=>b.z-a.z);for(const f of transparent)raster(f.a,f.b,f.c,f.alpha,f.wire);
   this.ctx.putImageData(this.frame,0,0);
   particles.sort((a,b)=>b.z-a.z);for(const p of particles){if(p.x<0||p.x>=w||p.y<0||p.y>=h||depth[Math.floor(p.y)*w+Math.floor(p.x)]<p.z)continue;const ctx=this.ctx;ctx.save();ctx.globalAlpha=p.mat.opacity;ctx.translate(p.x,p.y);ctx.scale(p.rx,p.ry);const gradient=ctx.createRadialGradient(0,0,0,0,0,1),color=p.mat.color.getStyle();gradient.addColorStop(0,color);gradient.addColorStop(.2,color);gradient.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=gradient;ctx.fillRect(-1,-1,2,2);ctx.restore();}

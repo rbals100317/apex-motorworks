@@ -3,6 +3,7 @@ import {describePart,partInventory,componentInventory} from './part-info.js';
 import {readRecord} from './lap-recorder.js';
 import {sanitizeConfig} from './config.js';
 import {TRACKS} from './tracks.js';
+import {openWindTunnel} from './wind-tunnel.js';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const format=(v,d=2)=>Number.isFinite(v)?v.toFixed(d):'—';
 const clock=t=>`${Math.floor(t/60)}:${(t%60).toFixed(3).padStart(6,'0')}`;
@@ -18,8 +19,9 @@ export function installStudioTools({getConfig,getScene,getBuilds,apply,modal,toa
  let baseline=null,baselineResult=null,inspection=false,selected=null,photoFov=null,labTicket=0;const cache=new Map();
  try{const saved=JSON.parse(localStorage.getItem('apex-benchmark-baseline-v4')||'null');if(saved)baseline=sanitizeConfig(saved);}catch{}
  const bench=c=>{const key=JSON.stringify(c);if(!cache.has(key)){if(cache.size>=4)cache.delete(cache.keys().next().value);cache.set(key,runBench(c));}return cache.get(key);};
- const tools=document.createElement('div');tools.className='studio-tools';tools.innerHTML='<button id="inspect-parts" class="button small" aria-pressed="false">부품 검사</button><button id="photo-mode" class="button small">촬영</button>';
+ const tools=document.createElement('div');tools.className='studio-tools';tools.innerHTML='<button id="inspect-parts" class="button small" aria-pressed="false">부품 검사</button><button id="photo-mode" class="button small">촬영</button><button id="wind-tunnel" class="button small">풍동 테스트</button>';
  $('.studio').appendChild(tools);
+ $('#wind-tunnel').onclick=()=>openWindTunnel({getConfig,apply,modal,exitDrive});
  const panel=document.createElement('aside');panel.id='inspection-panel';panel.className='inspection-panel';panel.hidden=true;panel.innerHTML='<div class="inspection-heading"><span>COMPONENT EXPLORER</span><button id="inspection-close" aria-label="부품 검사 닫기">×</button></div><h3>부품을 직접 살펴봐.</h3><p class="inspection-hint">세부 부품을 고르고 회전·확대해 봐.</p><label for="inspection-select">부품 계통</label><select id="inspection-select"></select><label for="inspection-detail">세부 부품 확대</label><select id="inspection-detail"></select><div id="inspection-info"></div><button id="inspection-all" class="button small full">전체 차량 보기</button>';
  $('.studio').appendChild(panel);
  const photo=document.createElement('div');photo.className='photo-controls';photo.innerHTML='<span>APEX / PHOTO STUDIO</span><button class="button small" data-photo-view="perspective">3/4</button><button class="button small" data-photo-view="side">측면</button><button class="button small" data-photo-view="rear">후면</button><label>화각 <input id="photo-fov" aria-label="촬영 화각" type="range" min="20" max="70" value="36"></label><button class="primary" id="photo-export">PNG 저장</button><button class="button" id="photo-exit">돌아가기 · ESC</button>';

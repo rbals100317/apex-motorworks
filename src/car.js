@@ -8,6 +8,7 @@ import {buildCockpit} from './cockpit-model.js';
 import {buildBody} from './bodywork.js';
 import {buildMechanicals,buildWheels} from './mechanicals.js';
 import {setRenderBatching} from './render-batches.js';
+import {buildUnderbodyAero} from './aero-underbody.js';
 const vec=a=>new THREE.Vector3(...a);
 export function makeCar(input,low=false){
  const c={...DEFAULT,...input},l=vehicleLayout(c),k=modelKit(low),root=new THREE.Group(),parts=[],wheels=[],doors=[],hoods=[],brakeLights=[],rig={needles:[],pedals:[],pulleys:[]};
@@ -20,6 +21,7 @@ export function makeCar(input,low=false){
  const wing=buildAero(ctx,body);
  // Batch rigid details by material, preserving every hinge/pivot as a group.
  k.batch(root);
+ root.traverse(o=>{if(o.isMesh&&!Array.isArray(o.material))o.userData.occluder=[m.paint,m.leather,m.upholstery,m.rubber].includes(o.material);});
  root.traverse(g=>{if(g.userData.detail)g.userData.detailBase=g.position.clone();});
  parts.forEach(g=>{g.userData.base=g.position.clone();g.userData.baseRotation=g.rotation.clone();});
  root.userData={parts,wheels,doors,hoods,wing,brakeLights,config:c,layout:l,rig,materials:m,ownedMaterials:Object.values(m),textures,ownedTextures:Object.values(textures).filter(Boolean)};
@@ -28,13 +30,14 @@ export function makeCar(input,low=false){
 }
 function buildAero(ctx,body){
  const {c,l,k,m,part}=ctx,{L,W,floor,belt,roof,roofRear,shape}=l,{box,rod,pipe,grid,bolts}=k,g=part('aero','Aero surfaces and mounts');
- if(c.flatFloor){box(g,W*1.63,.025,L*1.73,m.carbon,0,floor,0,.025);for(const s of [-1,1])for(const z of [-L*.7,0,L*.7])bolts(g,[[s*W*.7,floor-.016,z]],m.chrome,'y',.008);}
- if(c.splitter>0){grid(g,16,2,(u,v)=>{const x=(u*2-1)*W*.94,z=L-.18+v*(.19+c.splitter/100)-.1*Math.abs(x/W)**3;return[x,floor+.03,z];},m.trim,true);for(const s of [-1,1])rod(g,[s*W*.6,floor+.05,L+.04],[s*W*.6,floor+.19,L-.05],.006,m.chrome);}
- for(const s of [-1,1]){
-  if(c.sideSkirt!=='standard')box(g,.12,.035,c.wheelbase-.72,m.trim,s*W,floor+.024,0,.018);
-  for(let i=0;i<c.canards;i++){const z=L*.82,y=floor+.2+i*.09;grid(g,4,2,(u,v)=>[s*(l.width(z)+v*.13),y+v*.025,z+(u-.5)*.27],m.trim,s>0);}
+ if(c.body!=='formula')buildUnderbodyAero(ctx,g);
+ else{
+  // The open-wheel car retains its separate floor and front-wing extensions.
+  if(c.flatFloor)box(g,W*1.63,.025,L*1.73,m.carbon,0,floor,0,.025);
+  if(c.splitter>0){grid(g,16,2,(u,v)=>{const x=(u*2-1)*W*.94,z=L-.18+v*(.19+c.splitter/100)-.1*Math.abs(x/W)**3;return[x,floor+.03,z];},m.trim,true);for(const s of [-1,1])rod(g,[s*W*.6,floor+.05,L+.04],[s*W*.6,floor+.19,L-.05],.006,m.chrome);}
+  for(const s of [-1,1]){if(c.sideSkirt!=='standard')box(g,.12,.035,c.wheelbase-.72,m.trim,s*W,floor+.024,0,.018);for(let i=0;i<c.canards;i++){const z=L*.82,y=floor+.2+i*.09;grid(g,4,2,(u,v)=>[s*(l.width(z)+v*.13),y+v*.025,z+(u-.5)*.27],m.trim,s>0);}}
+  if(c.diffuser>0){const dz=-L+.26;const plate=box(g,W*1.45,.025,.53,m.carbon,0,floor+.067,dz,.015);plate.rotation.x=-.17;for(let i=0;i<c.diffuser*2+1;i++){const x=-W*.64+i/(c.diffuser*2)*W*1.28;grid(g,1,1,(u,v)=>[x,floor+.03+v*.12+u*.05,-L+.48-u*.51],m.trim);}}
  }
- if(c.diffuser>0){const dz=-L+.26;const plate=box(g,W*1.45,.025,.53,m.carbon,0,floor+.067,dz,.015);plate.rotation.x=-.17;for(let i=0;i<c.diffuser*2+1;i++){const x=-W*.64+i/(c.diffuser*2)*W*1.28;grid(g,1,1,(u,v)=>[x,floor+.03+v*.12+u*.05,-L+.48-u*.51],m.trim);}}
  let wing=null;
  if(c.wing!=='none'){
   const z=-L+.19-(c.wing==='longtail'?.15:0),mountY=l.deckY(0,-L+.27),wy=mountY+c.wingHeight/100,ww=Math.min(c.wingWidth/100,W*2.3),chord=c.wing==='street'?.22:.34;

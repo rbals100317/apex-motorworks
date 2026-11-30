@@ -45,7 +45,7 @@ export function buildWheels(ctx){
   buildRotor(rotor,k,p,m,c,low,discR,rotorX);
   const caliper=p.assembly(pivot,'caliper-'+id,label+' 고정 캘리퍼 · 패드');
   buildCaliper(caliper,k,p,m,c,low,discR,rotorX,side);
-  const uprightX=wx-side*tw*.43,innerX=side*W*.43,lowerY=Math.max(floor+.055,R-.12),upperY=Math.max(R+.15,belt-.12),suspension=p.assembly(susp,'suspension-'+id,label+' 서스펜션 · 링크');
+  const mountY=c.body==='formula'?Math.max(R+.15,belt-.12)+.08:l.suspensionTop(wz),uprightX=wx-side*tw*.43,innerX=side*W*.43,lowerY=Math.max(floor+.055,R-.12),upperY=Math.min(mountY-.08,R+.14),suspension=p.assembly(susp,'suspension-'+id,label+' 서스펜션 · 링크');
   // The bearing carrier connects both wishbones, track rod and drive shaft.
   p.extrusion(suspension,[[-.043,-.12],[-.064,-.065],[-.055,.05],[-.025,.145],[.027,.145],[.056,.052],[.047,-.09],[.027,-.12]],.047,m.cast,[uprightX,R,wz],.009).rotation.y=Math.PI/2;
   p.annulus(suspension,.053,.024,.038,m.darkMetal,[uprightX,R,wz],'x');
@@ -54,7 +54,7 @@ export function buildWheels(ctx){
   }
   p.joint(suspension,[uprightX,R-.08,wz],.025,'y');
   if(['double','multilink','pushrod'].includes(c.suspension))for(const dz of [-.15,.15]){const a=[innerX,upperY,wz+dz],b=[uprightX,R+.1,wz];forgedLink(suspension,k,p,m,a,b,.016);p.joint(suspension,a,.021,'z');}
-  const bottom=[uprightX-side*.06,R-.01,wz],top=[side*W*.64,upperY+.08,wz],damper=p.assembly(suspension,'damper-'+id,label+' 코일오버 · 스프링 · 조절 링');
+  const bottom=[uprightX-side*.06,R-.01,wz],top=[side*W*.64,mountY,wz],damper=p.assembly(suspension,'damper-'+id,label+' 코일오버 · 스프링 · 조절 링');
   if(c.suspension==='pushrod'){
    const rocker=[side*W*.43,upperY+.02,wz],end=[side*W*.2,upperY+.05,wz+.25];k.rod(suspension,bottom,rocker,.012,m.chrome);
    p.extrusion(suspension,[[-.045,-.027],[.035,-.025],[.055,.016],[-.02,.045]],.024,m.cast,rocker,.005);p.joint(suspension,rocker,.023,'z');buildDamper(damper,k,p,m,low,rocker,end);

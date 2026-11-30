@@ -16,6 +16,6 @@ for(const index of [0,2,7]){
  for(let i=0;i<9;i++){const t=performance.now();renderer.render(scene,camera);if(i>1)frames.push(performance.now()-t);}
  for(const value of renderer.frame.data)checksum=(checksum+value)>>>0;
  let meshes=0,triangles=0,bytes=0;const geometries=new Set();car.traverseVisible(o=>{if(o.isMesh){meshes++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;}});car.traverse(o=>{if(o.geometry)geometries.add(o.geometry);});for(const g of geometries){bytes+=g.index?.array.byteLength||0;for(const a of Object.values(g.attributes))bytes+=a.array.byteLength;}
- frames.sort((a,b)=>a-b);results.push({base:base.id,buildMs:Math.round(buildMs),medianRenderMs:Math.round(frames[3]*10)/10,meshes,triangles,geometryMB:Math.round(bytes/104857.6)/10,checksum});disposeCar(car);
+ frames.sort((a,b)=>a-b);results.push({base:base.id,buildMs:Math.round(buildMs),medianRenderMs:Math.round(frames[3]*10)/10,meshes,triangles,renderedMeshes:renderer.info.render.calls,renderedTriangles:renderer.info.render.triangles,occludedMeshes:renderer.info.render.occluded||0,geometryMB:Math.round(bytes/104857.6)/10,checksum});disposeCar(car);
 }
 console.log(JSON.stringify({size:'640x400',compiled:process.argv.includes('--compiled'),results},null,2));

@@ -1,16 +1,12 @@
 import * as THREE from 'three';
 import {precisionKit} from './precision-kit.js';
+import {buildWheelHousings} from './wheel-housings.js';
 
 export function buildServiceSystems(ctx,engine){
  const {c,l,k,m,low,part}=ctx,p=precisionKit(k,m,low),{W,wb,R,floor,belt,frontBase,rearBase,engineZ:ez}=l;
  const fx=W*.53,fy=Math.min(belt-.14,l.deckY(fx,frontBase+.12)-.13),fz=frontBase+.15;
  if(c.body!=='formula'){
- const structure=part('chassis','Wheel tubs and compartment fittings'),tubs=p.assembly(structure,'wheel-tubs','이너 펜더 · 휠 하우스 · 체결부');
- for(const side of [-1,1])for(const z of [-wb/2,wb/2]){
-  const radius=l.arch+.022;
-  k.grid(tubs,low?28:52,5,(u,v)=>{const a=.05+u*(Math.PI-.1),zz=z+Math.cos(a)*radius,x=side*(l.width(zz)-.035-v*Math.min(.23,l.tireWidth*.83));return[x,R+Math.sin(a)*radius,l.surfaceZ(x,zz)];},m.dark,side<0);
-  for(let n=0;n<4;n++){const a=.4+n*.78,zz=z+Math.cos(a)*radius,x=side*(l.width(zz)-.055);p.fastener(tubs,[x,R+Math.sin(a)*radius,l.surfaceZ(x,zz)],side<0?'-x':'x',.0045);}
- }
+ const structure=part('chassis','Wheel tubs and compartment fittings');buildWheelHousings(ctx,structure);
  const services=p.assembly(structure,'service-equipment','브레이크 부스터 · 퓨즈 박스 · 보조 배터리');
  const bx=-W*.47,by=Math.min(belt-.16,l.deckY(-W*.47,frontBase+.12)-.16),bz=frontBase+.12;
  p.lathe(services,[[0,-.03],[.064,-.03],[.076,-.017],[.078,.015],[.068,.033],[0,.035]],m.darkMetal,[bx,by,bz],'z');

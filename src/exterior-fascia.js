@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import {precisionKit} from './precision-kit.js';
 import {surfaceKit} from './surface-kit.js';
+import {diffuserLift} from './body-envelope.js';
 
 export function fasciaMap(l,front){
  const sign=front?1:-1,z=sign*l.L,cache=new Map(),bottom=l.sidePoint(z,0,1)[1],top=l.sidePoint(z,1,1)[1];
  return(q,t,depth=0)=>{
   if(!cache.has(t)){let lo=0,hi=1;for(let i=0;i<16;i++){const mid=(lo+hi)/2;if(l.sidePoint(z,mid,1)[1]<bottom+(top-bottom)*t)lo=mid;else hi=mid;}cache.set(t,l.sidePoint(z,(lo+hi)/2,1));}
   const edge=cache.get(t),x=q*edge[0],blend=Math.max(0,(t-.68)/.32)**2;
-  const y=edge[1]+(l.deckY(x,z)-edge[1]-q*q*(l.deckY(edge[0],z)-edge[1]))*blend;
+  const y=edge[1]+(l.deckY(x,z)-edge[1]-q*q*(l.deckY(edge[0],z)-edge[1]))*blend+(!front?diffuserLift(l,q,z)*(1-t)**2:0);
   const bulge=(l.shape.boxy?.012:.052)*Math.sin(t*Math.PI)*(1-q*q)+(!l.shape.boxy?.022:0)*Math.sin(t*Math.PI*2)*(1-q*q)*Math.cos(q*Math.PI*1.4);
   return[x,y,l.surfaceZ(x,z)+sign*(bulge-depth)];
  };
@@ -43,9 +44,6 @@ export function buildFascias(ctx,body){
   }
   const face=s.skin(g,[[-1,0],[1,0],[1,1],[-1,1]],holes,(q,t)=>map(q,t),m.paint,low?1:3);
   face.name='Perforated '+id+' bumper skin';face.userData.keep=true;face.userData.apertures=holes;face.userData.fascia=front?'front':'rear';
-  // A folded lower lip follows the same surface, keeping the nose from ending
-  // in a paper-thin vertical sheet.
-  k.grid(g,low?28:56,3,(u,v)=>{const q=u*2-1,a=map(q,.055);return[a[0],a[1]-.012*v,a[2]-sign*.07*v];},m.trim,front);
   for(let n=0;n<ducts.length;n++){
    const d=ducts[n],vent=p.assembly(g,`${id}-duct-${n}`,d.name),depth=front?.105:.075;
    s.wall(vent,d.outline,map,depth,m.darkMetal,.88);s.loop(vent,d.outline,(q,t)=>map(q,t,-.001),.0035,m.trim);

@@ -57,3 +57,16 @@ test('CPU near clipping, transparent ordering and scaled parent culling preserve
  s.clear();const back=new THREE.Mesh(new THREE.PlaneGeometry(3,3),new THREE.MeshBasicMaterial({color:'blue'}));const front=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({color:'red',transparent:true,opacity:.5}));front.position.z=1;s.add(front,back);r.render(s,c);assert(pixel(r,48,48)[0]>100);assert(pixel(r,48,48)[2]>100);
  s.clear();c.position.set(0,0,0);c.lookAt(0,0,-1);const tri=new THREE.BufferGeometry();tri.setAttribute('position',new THREE.Float32BufferAttribute([-.2,-.2,-1,.2,-.2,-1,0,.15,.1],3));tri.computeVertexNormals();s.add(new THREE.Mesh(tri,new THREE.MeshBasicMaterial({color:'green',side:THREE.DoubleSide})));r.render(s,c);assert(r.frame.data.some((v,i)=>i%4===1&&v>80));assert(r.depth.every(v=>v===Infinity||Number.isFinite(v)&&v>=.099));
 });
+
+test('CPU occlusion skips covered meshes with identical pixels and preserves holes, transparency and moving instances',()=>{
+ const {renderer:r,scene:s,camera:c}=rasterScene(),wall=new THREE.Mesh(new THREE.PlaneGeometry(3.6,3.6),new THREE.MeshBasicMaterial({color:'#444444'})),geo=new THREE.SphereGeometry(.45,16,12),blue=new THREE.MeshBasicMaterial({color:'blue'}),hidden=new THREE.Mesh(geo,blue);
+ wall.position.z=1;wall.userData.occluder=true;s.add(wall,hidden);
+ const compare=()=>{r.occlusionCulling=false;r.render(s,c);const reference=r.frame.data.slice(),calls=r.info.render.calls;r.occlusionCulling=true;r.render(s,c);assert(Buffer.from(reference).equals(Buffer.from(r.frame.data)),'occlusion must not change a pixel');return calls-r.info.render.calls;};
+ assert(compare()>0);assert(r.info.render.occluded>0);
+ wall.material.transparent=true;wall.material.opacity=.45;assert.equal(compare(),0);assert(pixel(r,48,48)[2]>80);
+ wall.material.transparent=false;wall.material.opacity=1;wall.visible=false;
+ const left=wall.clone(),right=wall.clone();left.visible=right.visible=true;left.scale.x=right.scale.x=.45;left.position.x=-1.05;right.position.x=1.05;s.add(left,right);compare();assert(pixel(r,48,48)[2]>200,'central opening remains visible');
+ left.visible=right.visible=false;wall.visible=true;hidden.visible=false;
+ const instances=new THREE.InstancedMesh(geo,blue,2);s.add(instances);instances.setMatrixAt(0,new THREE.Matrix4());instances.setMatrixAt(1,new THREE.Matrix4().makeTranslation(2,0,0));compare();assert(r.info.render.occluded>0);
+ instances.setMatrixAt(0,new THREE.Matrix4().makeScale(6,6,6));instances.setMatrixAt(1,new THREE.Matrix4().makeTranslation(-2,0,0));compare();assert(pixel(r,48,48)[2]>200,'scaled foreground cannot be rejected');
+});

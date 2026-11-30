@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {sculptCrankcase,boredBank,crankAssembly} from './engine-internals.js';
 import {precisionKit} from './precision-kit.js';
+import {diffuserLift} from './body-envelope.js';
 export function buildEngine(ctx){
  const {c,l,k,m,part,low,rig}=ctx,{L,floor,belt,engineZ:ez,frontBase,rearBase}=l,p=precisionKit(k,m,low);
  const system=part('engine','Engine and exhaust');
@@ -91,24 +92,28 @@ export function buildEngine(ctx){
  p.plate(core,beltLoop(-.0015),[beltLoop(.002)],.009,m.rubber,[0,0,pulleyZ+.011],'z',0);
 
  const exhaust=p.assembly(system,'exhaust','배기 매니폴드 · 머플러 · 팁');
+ // Keep the rear exhaust above the curved diffuser, including the full length
+ // of each rigid muffler and its retaining bands.
+ const exhaustFloor=z=>floor+(c.body==='formula'?0:diffuserLift(l,0,z));
+ const mufflerY=floor+(c.body==='formula'?0:Math.max(...[0,.5,.6,.7,.75,.8].map(q=>diffuserLift(l,q,-L+.25))))+.091;
  for(const s of (c.exhaust==='single'?[1]:[-1,1])){
-  const x=s*.43,ey=floor+.05,collector=inline?.22*.96:s*(flat?.4:.32)*.96;
-  const route=turboRoutes.length?[[x,ey,ez-.25],[x,ey+.025,-L+.6]]:[[collector,bottom+.006,ez-len*.49],[x,ey,ez-.25],[x,ey+.025,-L+.6]];
+  const x=s*.43,ey=exhaustFloor(ez-.25)+.05,collector=inline?.22*.96:s*(flat?.4:.32)*.96;
+  const route=turboRoutes.length?[[x,ey,ez-.25],[x,mufflerY,-L+.58]]:[[collector,bottom+.006,ez-len*.49],[x,ey,ez-.25],[x,mufflerY,-L+.58]];
   p.hose(exhaust,route,.027,m.exhaust,{clamps:false});p.flange(exhaust,route[0],[0,-.4,-1],.039);
-  const muffler=p.lathe(exhaust,[[0,-.16],[.055,-.16],[.069,-.135],[.069,.135],[.055,.16],[0,.16]],m.exhaust,[x,ey+.025,-L+.42],'z');muffler.scale.x=1.32;
-  for(const dz of [-.13,.13]){const band=k.ring(exhaust,.07,.004,m.weld,x,ey+.025,-L+.42+dz);band.scale.x=1.32;}
-  k.rod(exhaust,[x,ey+.08,-L+.41],[x+s*.08,ey+.14,-L+.41],.008,m.chrome);k.box(exhaust,.03,.035,.05,m.rubber,x+s*.08,ey+.145,-L+.41,.008);
+  const muffler=p.lathe(exhaust,[[0,-.16],[.055,-.16],[.069,-.135],[.069,.135],[.055,.16],[0,.16]],m.exhaust,[x,mufflerY,-L+.42],'z');muffler.scale.x=1.32;
+  for(const dz of [-.13,.13]){const band=k.ring(exhaust,.07,.004,m.weld,x,mufflerY,-L+.42+dz);band.scale.x=1.32;}
+  k.rod(exhaust,[x,mufflerY+.055,-L+.41],[x+s*.08,mufflerY+.115,-L+.41],.008,m.chrome);k.box(exhaust,.03,.035,.05,m.rubber,x+s*.08,mufflerY+.12,-L+.41,.008);
  }
  for(const t of turboRoutes){
   const s=t.side,collector=inline?.22*.96:s*(flat?.4:.32)*.96,source=[collector,bottom+.006,ez-len*.49];
   p.hose(exhaust,[source,[collector,bottom+.05,t.inlet[2]-.06],t.inlet],.022,m.exhaust,{clamps:false});p.flange(exhaust,t.inlet,[0,.6,-s],.031,m.exhaust);
-  const output=c.exhaust==='single'?1:s;p.hose(exhaust,[t.outlet,[output*.43,floor+.07,ez-.2],[output*.43,floor+.05,ez-.25]],.027,m.exhaust,{clamps:false});p.flange(exhaust,t.outlet,[s,0,0],.038,m.exhaust);
+  const output=c.exhaust==='single'?1:s;p.hose(exhaust,[t.outlet,[output*.43,exhaustFloor(ez-.2)+.07,ez-.2],[output*.43,exhaustFloor(ez-.25)+.05,ez-.25]],.027,m.exhaust,{clamps:false});p.flange(exhaust,t.outlet,[s,0,0],.038,m.exhaust);
  }
  if(!inline&&(c.exhaust==='single'||turboRoutes.length===1)){
-  const from=[-(flat?.4:.32)*.96,bottom+.006,ez-len*.49],to=turboRoutes[0]?.inlet||[.43,floor+.05,ez-.25];p.hose(exhaust,[from,[0,bottom-.013,ez-len*.51],to],.024,m.exhaust,{clamps:false});
+  const from=[-(flat?.4:.32)*.96,bottom+.006,ez-len*.49],to=turboRoutes[0]?.inlet||[.43,exhaustFloor(ez-.25)+.05,ez-.25];p.hose(exhaust,[from,[0,bottom-.013,ez-len*.51],to],.024,m.exhaust,{clamps:false});
  }
  const tips={single:[.53],twin:[-.53,.53],quad:[-.65,-.48,.48,.65],center:[-.1,.1]}[c.exhaust];
- for(const x of tips){const y=floor+.16,s=x<0?-1:1;p.hose(exhaust,[[s*.43,floor+.075,-L+.26],[x,floor+.1,-L+.15],[x,y,-L+.005]],.027,m.exhaust,{clamps:false});p.lathe(exhaust,[[.031,.02],[.044,-.015],[.054,-.105],[.054,-.13],[.046,-.13],[.046,-.105],[.028,-.015],[.027,.02]],m.chrome,[x,y,-L],'z');p.sleeve(exhaust,[x,y,-L-.025],[x,y,-L-.117],.045,m.dark,.039);}
+ for(const x of tips){const y=Math.max(floor+.16,exhaustFloor(-L)+.075),s=x<0?-1:1;p.hose(exhaust,[[s*.43,mufflerY,-L+.26],[x,exhaustFloor(-L+.15)+.1,-L+.15],[x,y,-L-.005]],.027,m.exhaust,{clamps:false});p.lathe(exhaust,[[.031,.02],[.044,-.015],[.054,-.105],[.054,-.13],[.046,-.13],[.046,-.105],[.028,-.015],[.027,.02]],m.chrome,[x,y,-L],'z');p.sleeve(exhaust,[x,y,-L-.025],[x,y,-L-.117],.045,m.dark,.039);}
  return {bottom,top,height:h,length:len,width:ew,core,chargeOutlets,throttle:[0,top+.027,ez+len*.57]};
 }
 function buildTurbo(g,k,p,m,low){

@@ -5,6 +5,7 @@ import {precisionKit} from './precision-kit.js';
 import {buildFascias} from './exterior-fascia.js';
 import {detailDoor,detailMirror,finishBody} from './body-detail.js';
 import {buildSideGlazing} from './greenhouse.js';
+import {buildLowerBody} from './lower-body.js';
 export function buildBody(ctx){
  const {c,l,k,m,part,low,doors,hoods,brakeLights}=ctx;
  const {L,W,wb,R,floor,belt,roof,frontBase,rearBase,roofFront,roofRear,roofW,baseW,shape,width,height,deckY,sidePoint,arch}=l;
@@ -44,10 +45,6 @@ export function buildBody(ctx){
   if(shape.fourDoor)rod(cabin,[side*baseW,belt+.04,doorMid],[side*roofW,roof-.005,doorMid],.025,m.seal);
   const frontDoor=doors.find(d=>d.side===side&&!d.rear).group,mirror=new THREE.Group();
   detailMirror(ctx,mirror,side,doorFront-.1);mirror.position.sub(frontDoor.position);frontDoor.add(mirror);
-  // Wheel openings have thickness, a recessed liner and a swept shoulder.
-  for(const z of [-wb/2,wb/2]){const lip=[];for(let i=0;i<=40;i++){const a=Math.PI*i/40,zz=z+Math.cos(a)*arch,q=sidePoint(zz,0,side);lip.push([q[0]+side*.004,R+Math.sin(a)*arch,q[2]]);}pipe(body,lip,c.fenderWidth>4?.014:.007,c.fenderWidth>4?m.trim:m.paint,low?40:80);grid(body,40,2,(u,v)=>{const a=Math.PI*u,zz=z+Math.cos(a)*arch,q=sidePoint(zz,0,side);return[q[0]-side*.065*v,R+Math.sin(a)*arch,q[2]];},m.dark,side<0);}
-
-  box(body,.09,.075,Math.max(.35,wb-arch*2),m.paint,side*(W*.97),floor+.048,0,.025);
   if(shape.spare){box(body,.18,.055,Math.max(.35,wb-arch*1.8),m.darkMetal,side*(W+.025),floor+.012,0,.016);for(let i=0;i<3;i++)box(body,.009,.008,Math.max(.3,wb-arch*1.9),m.chrome,side*(W-.025+i*.045),floor+.044,0,.003);}
 
 
@@ -101,7 +98,7 @@ export function buildBody(ctx){
  // Wipers follow the windscreen instead of hovering above the bonnet.
  for(const side of [-1,1]){rod(cabin,[side*baseW*.5,belt+.061,frontBase-.015],[side*baseW*.23,belt+.085,frontBase-.05],.006,m.dark);rod(cabin,[side*baseW*.23,belt+.085,frontBase-.05],[side*baseW*.72,belt+.11,frontBase-.075],.009,m.dark);}
  if(shape.bed){const bedY=belt-.23,bedLength=Math.max(.3,L+rearBase);box(body,W*1.7,.055,bedLength,m.dark,0,bedY,(-L+rearBase)/2,.02);for(let i=-5;i<=5;i++)box(body,.025,.018,bedLength-.1,m.darkMetal,i*W*.13,bedY+.037,(-L+rearBase)/2,.006);box(body,W*1.7,.28,.06,m.paint,0,bedY+.13,-L+.03,.02);}
- buildFascias(ctx,body);finishBody(ctx,body,cabin);
+ buildFascias(ctx,body);buildLowerBody(ctx,body);finishBody(ctx,body,cabin);
  if(shape.spare){const o=ring(body,R*.77,R*.21,m.rubber,0,belt+.05,-L-.18);cyl(body,R*.64,.08,m.wheel,0,belt+.05,-L-.29,'z');cyl(body,.06,.1,m.chrome,0,belt+.05,-L-.34,'z');}
  if(c.body==='prototype'){quad(cabin,[[0,roof,roofRear],[0,roof+.11,-L+.3],[0,belt+.05,-L+.13],[0,belt+.06,roofRear]],m.paint);}
  if(c.stripe==='side')for(const side of [-1,1])box(body,.008,.035,wb-arch*2,m.stripe,side*(W+.008),floor+.12,0,.003);

@@ -1,5 +1,6 @@
 import {precisionKit} from './precision-kit.js';
 import {cabinFloorPoint} from './cabin-shell.js';
+import {wheelHouseInner} from './body-envelope.js';
 
 // Close the volume behind the seats with a body-appropriate, serviceable cabin.
 export function buildRearCabin(ctx,parent,seatZ,seatX){
@@ -33,7 +34,8 @@ export function buildRearCabin(ctx,parent,seatZ,seatX){
   const bench=p.assembly(g,'rear-seating','후석 · 성형 쿠션 · 헤드레스트 · 안전벨트'),seatY=floorY+.075;
   k.box(bench,half*1.94,.08,.44,m.dark,0,seatY-.015,benchZ,.025);
   for(const side of [-1,1]){
-   const x=side*Math.min(seatX,half*.51),w=Math.min(.40,half*.86),height=Math.min(.40,Math.max(.24,l.windowTop(benchZ-.25,side)[1]-seatY-.16));
+   const usable=Math.min(half-.035,wheelHouseInner(l)-.025),w=Math.min(.38,usable-.045),x=side*(usable-w*.5),height=Math.min(.40,Math.max(.24,l.windowTop(benchZ-.25,side)[1]-seatY-.16));
+   (bench.userData.seats??=[]).push({x,w,seatY,height,benchZ});
    const cushion=(u,v)=>[x+(u-.5)*w,seatY+.04+.025*Math.sin(v*Math.PI)+.025*Math.abs(u*2-1)**4,benchZ+(v-.5)*.43];
    k.grid(bench,low?12:22,12,cushion,m.upholstery);
    k.box(bench,w,.065,.44,m.leather,x,seatY-.012,benchZ,.025);
@@ -57,7 +59,7 @@ export function buildRearCabin(ctx,parent,seatZ,seatX){
   const lidFront=deck.userData.coverFront??deckFront,coverDepth=Math.max(.12,(lidFront-rear-.12)*.79),cz=(rear+lidFront)*.5;
   for(const side of [-1,1]){
    const x=side*half*.48,w=half*.82,y=deckY+.013;
-   k.box(cover,w,.012,coverDepth,service?m.carbon:m.upholstery,x,y,cz,.025);
+   p.panel(cover,w,.012,coverDepth,service?m.carbon:m.upholstery,[x,y,cz],.045);
    k.box(cover,.08,.006,.02,m.darkMetal,x,y+.008,cz+coverDepth*.32,.006);
    if(service)for(const dx of [-1,1])for(const dz of [-1,1])p.fastener(cover,[x+dx*w*.42,y+.009,cz+dz*coverDepth*.41],'y',.005);
    else for(const dz of [-1,1])k.ring(cover,.018,.003,m.chrome,x,y+.014,cz+dz*coverDepth*.38,'y');

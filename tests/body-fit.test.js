@@ -37,11 +37,11 @@ test('prototype fender louvers are curved inserts in real apertures',()=>{
 
 test('rear seat support stays behind the upholstered backrest and cushion',()=>{
  const car=makeCar(config(BASE_BUILDS[0].config),false),bench=get(car,'rear-seating'),l=car.userData.layout;
- const floorY=Math.max(l.floor+.11,l.belt-.41)-.03+.025,seatY=floorY+.075,seatZ=Math.max(l.rearBase+.23,l.frontBase-.72),front=seatZ-.34,rear=l.rearBase+.009,benchZ=Math.min(front-.49,rear+.55),seatX=Math.min(.38,l.baseW*.51);
  car.updateMatrixWorld(true);
- for(const side of [-1,1]){const x=side*seatX,height=Math.min(.40,Math.max(.24,l.windowTop(benchZ-.25,side)[1]-seatY-.16));
-  for(const t of [.3,.6,.85]){const hits=ray(bench,[x,seatY+.06+t*height,benchZ+.5],[0,0,-1]);assert(hits.length);assert.equal(hits[0].object.material,car.userData.materials.upholstery,'upper upholstery must not be hidden by its support');}
-  const hits=ray(bench,[x,seatY+.5,benchZ],[0,-1,0]);assert.equal(hits[0].object.material,car.userData.materials.upholstery,'cushion covers the seat base');
+ assert.equal(bench.userData.seats.length,2);
+ for(const {x,seatY,height,benchZ}of bench.userData.seats){
+  for(const t of [.3,.6,.85]){const hits=ray(bench,[x,seatY+.06+t*height,benchZ+.5],[0,0,-1]);assert(hits.length);assert(hits[0].object.material===car.userData.materials.upholstery,'upper upholstery must not be hidden by its support');}
+  const hits=ray(bench,[x,seatY+.5,benchZ],[0,-1,0]);assert(hits[0].object.material===car.userData.materials.upholstery,'cushion covers the seat base');
  }
  disposeCar(car);
 });
