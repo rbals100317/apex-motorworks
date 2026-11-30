@@ -17,7 +17,7 @@ export class SoftwareRenderer{
   function materialData(mat){if(colors.has(mat.uuid))return colors.get(mat.uuid);const color=mat.color?.clone()||new THREE.Color('#888888');if(mat.map&&!mat.map.userData.effectTexture)color.multiplyScalar(.34);const e=mat.emissive?.clone().multiplyScalar(Math.min(1.5,mat.emissiveIntensity||0))||new THREE.Color(0);const out={color,e,rough:mat.roughness??.7,metal:mat.metalness||0,basic:mat.isMeshBasicMaterial};colors.set(mat.uuid,out);return out;}
   const transform=(x,y,z,a)=>[a[0]*x+a[4]*y+a[8]*z+a[12],a[1]*x+a[5]*y+a[9]*z+a[13],a[2]*x+a[6]*y+a[10]*z+a[14]];
   function lit(x,y,z,nx,ny,nz,mat,vc){const q=materialData(mat);normal.set(nx,ny,nz).normalize();vdir.set(-x,-y,-z).normalize();if(normal.dot(vdir)<0)normal.negate();const nd=Math.max(0,normal.dot(sun)),nr=Math.max(0,normal.dot(rim)),up=normal.y*.5+.5;
-   half.copy(sun).add(vdir).normalize();const spec=q.basic?0:Math.pow(Math.max(0,normal.dot(half)),8+85*(1-q.rough))*(.12+q.metal*.58+(mat.clearcoat||0)*.25),ambient=q.basic?1:.31+up*.17+nd*.55+nr*.15;
+   half.copy(sun).add(vdir).normalize();const spec=q.basic?0:Math.pow(Math.max(0,normal.dot(half)),8+85*(1-q.rough))*(.12+q.metal*.58+(mat.clearcoat||0)*.25),ambient=q.basic?1:(.31+up*.17+nd*.55+nr*.15)*(scene.userData.softwareLight||1);
    const fresnel=Math.pow(1-Math.max(0,normal.dot(vdir)),3)*q.metal*.1;
    let r=q.color.r*(vc?.[0]??1)*ambient+spec+fresnel+q.e.r,g=q.color.g*(vc?.[1]??1)*ambient+spec+fresnel+q.e.g,b=q.color.b*(vc?.[2]??1)*ambient+spec+fresnel+q.e.b;
    if(scene.fog){const f=Math.min(1,Math.max(0,(-z-scene.fog.near)/(far-scene.fog.near)));r=r*(1-f)+scene.fog.color.r*f;g=g*(1-f)+scene.fog.color.g*f;b=b*(1-f)+scene.fog.color.b*f;}

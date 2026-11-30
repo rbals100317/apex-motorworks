@@ -62,7 +62,7 @@ export function buildMechanicals(ctx){
   // Plenum, cap and throttle housing; pulley belt follows two mounted pulleys.
   box(engine,inline?.16:.19,.07,len*.72,m.dark,0,engineTop+.045,ez,.025);
   cyl(engine,.033,.018,m.chrome,inline?.075:.19,engineTop+.055,ez+len*.3,'y');
-  const pz=ez+len*.56;for(const [x,y,r]of [[0,engineBottom+.08,.075],[.17,engineBottom+.15,.052]]){cyl(engine,r,.03,m.darkMetal,x,y,pz,'z');ring(engine,r*.82,.007,m.chrome,x,y,pz+.02);}
+  const pz=ez+len*.56;for(const [x,y,r]of [[0,engineBottom+.08,.075],[.17,engineBottom+.15,.052]]){const pulley=new THREE.Group();pulley.position.set(x,y,pz);engine.add(pulley);cyl(pulley,r,.03,m.darkMetal,0,0,0,'z');ring(pulley,r*.82,.007,m.chrome,0,0,.02);rod(pulley,[-r*.7,0,.022],[r*.7,0,.022],.007,m.chrome);ctx.rig.pulleys.push(pulley);}
   pipe(engine,[[0,engineBottom+.015,pz+.017],[.19,engineBottom+.1,pz+.017],[.17,engineBottom+.2,pz+.017],[-.05,engineBottom+.14,pz+.017],[0,engineBottom+.015,pz+.017]],.007,m.rubber);
   // Induction is genuinely different for superchargers, single/twin/quad turbos.
   if(c.aspiration==='super'){box(engine,.24,.11,len*.8,m.chrome,0,engineTop+.045,ez,.04);for(let i=0;i<7;i++)box(engine,.21,.008,.014,m.darkMetal,0,engineTop+.105,ez-len*.3+i*len*.1,.003);}
@@ -74,12 +74,13 @@ export function buildMechanicals(ctx){
     for(const point of [[s*.34,engineTop+.065,z+.1],[s*.12,engineTop+.07,ez+len*.32]])sphere(engine,.033,m.coupler,...point);
    }
   }
-  for(const s of [-1,1]){const outX=s*.43,ey=floor+.05;
-   pipe(engine,[[s*.32,engineBottom+.01,ez-.1],[outX,ey,ez-.38],[outX,ey,-L+.4]],.029,m.exhaust,36);
+  for(const s of (c.exhaust==='single'?[1]:[-1,1])){const outX=s*.43,ey=floor+.05,collector=inline?.23*.94:s*(flat?.4:.35)*.94;
+   pipe(engine,[[collector,engineBottom+.01,ez-len*.5],[outX,ey,ez-.38],[outX,ey+.025,-L+.57]],.029,m.exhaust,36);
+   if(banks===4)pipe(engine,[[s*.35*.94/3,engineBottom+.01,ez-len*.5],[collector,engineBottom+.01,ez-len*.5]],.021,m.exhaust,12);
    cyl(engine,.075,.34,m.chrome,outX,ey+.025,-L+.4,'z');ring(engine,.078,.008,m.darkMetal,outX,ey+.025,-L+.23);
   }
   const tips={single:[.53],twin:[-.53,.53],quad:[-.65,-.48,.48,.65],center:[-.1,.1]}[c.exhaust];
-  for(const x of tips){const y=floor+.16;cyl(engine,.061,.16,m.exhaust,x,y,-L-.045,'z');cyl(engine,.047,.007,m.dark,x,y,-L-.127,'z');ring(engine,.055,.007,m.chrome,x,y,-L-.13);}
+  for(const x of tips){const y=floor+.16,side=x<0?-1:1;pipe(engine,[[side*.43,floor+.075,-L+.23],[x,floor+.1,-L+.15],[x,y,-L+.005]],.029,m.exhaust,18);cyl(engine,.061,.16,m.exhaust,x,y,-L-.045,'z');cyl(engine,.047,.007,m.dark,x,y,-L-.127,'z');ring(engine,.055,.007,m.chrome,x,y,-L-.13);}
  }
  const cooling=part('cooling','Radiator, fan and coolant circuit'),radZ=L-.23,radY=Math.max(floor+.24,belt-.27),radW=Math.min(W*1.15,.84),radH=Math.min(.37,.19+c.radiator*.045),radD={single:.065,dual:.09,triple:.125}[c.radiatorCore];
  box(cooling,radW,radH,radD,m.darkMetal,0,radY,radZ,.018);

@@ -42,17 +42,26 @@ export function calculate(input){
  if(c.wheelbase>c.length-1)warnings.push('긴 휠베이스 · 오버행 여유가 적음');
  return {hp,engineHp,electricHp,mass,frontWeight,area,cl,cd,grip,torque,cooling,heatLoad,brake,radius,top,accel,stopping,cost,downforce:.5*1.225*(200/3.6)**2*area*cl/9.81,warnings};
 }
-export function createState(){return {x:0,z:0,yaw:0,vx:0,vz:0,speed:0,yawRate:0,steer:0,rpm:900,gear:1,temp:78,battery:100,damage:0,slip:0,distance:0,throttle:0,braking:0,tcsActive:false,absActive:false,escActive:false,elapsed:0,zeroStart:null,zeroTime:null,topSpeed:0,brakeStart:null,brakeDistance:null,shiftTimer:0,tireTemp:32,brakeTemp:35,thermalStage:'normal',thermalStress:0,fireTimer:0,exploded:false,explosionAge:0,gLong:0,gLat:0,driftScore:0};}
+export function enginePowerAtRpm(c,p,rpm){
+ const n=clamp(rpm/c.redline,0,1.4),peak=.8;
+ // A finite low-speed torque plateau; power tends to zero with RPM.
+ const rise=n/peak*(.84+.16*Math.sin(Math.min(1,n/peak)*Math.PI/2));
+ return p.engineHp*(n<=peak?rise:clamp(1-((n-peak)*1.9)**2,.35,1));
+}
+export function tireCondition(c,temp,wear=0){const optimum={comfort:45,sport:65,semi:85,slick:95,wet:55,offroad:50,intermediate:65}[c.tire]||65;const cold=Math.max(0,optimum-temp)/optimum,hot=Math.max(0,temp-optimum-25)/85;return clamp(1-cold*.16-hot*.24-clamp(wear,0,1)*.3,.46,1);}
+export function brakeEfficiency(c,temp){const fadeAt={steel:600,ceramic:800,carbon:900}[c.brakeMaterial]||600;return clamp(1-Math.max(0,temp-fadeAt)*.0008,.42,1);}
+export function createState(){return {x:0,z:0,yaw:0,vx:0,vz:0,speed:0,yawRate:0,steer:0,rpm:900,gear:1,temp:78,battery:100,damage:0,slip:0,distance:0,throttle:0,braking:0,tcsActive:false,absActive:false,escActive:false,elapsed:0,zeroStart:null,zeroTime:null,topSpeed:0,brakeStart:null,brakeDistance:null,shiftTimer:0,tireTemp:32,tireWear:0,gripFactor:1,brakeFade:1,brakeTemp:35,thermalStage:'normal',thermalStress:0,fireTimer:0,exploded:false,explosionAge:0,gLong:0,gLat:0,driftScore:0};}
 export function stepVehicle(s,input,c,p,dt,surface='road'){
  dt=clamp(dt,0,.0334);s.elapsed+=dt;const wet=c.weather==='wet',offroad=surface!=='road';
  const forward={x:Math.sin(s.yaw),z:Math.cos(s.yaw)},right={x:Math.cos(s.yaw),z:-Math.sin(s.yaw)};
  let v=s.vx*forward.x+s.vz*forward.z,lateral=s.vx*right.x+s.vz*right.z;
  const absV=Math.abs(v),kmh=absV*3.6;
- const gas=!s.exploded&&input.gas?1:0,brake=input.brake?1:0;
+ const gas=s.exploded?0:clamp(Number(input.gas)||0,0,1),brake=clamp(Number(input.brake)||0,0,1);
  s.throttle+=(gas-s.throttle)*Math.min(1,dt*5);s.braking+=(brake-s.braking)*Math.min(1,dt*10);
- const reverse=brake&&v<.8&&!gas,braking=reverse?0:brake;
+ const reverse=brake&&v<.8&&!gas&&!input.noReverse,braking=reverse?0:brake;
  const targetSteer=(input.steer||0)*.52/(1+absV*.037);s.steer+=(targetSteer-s.steer)*Math.min(1,dt*(4+c.damper*.28));
- let mu=p.grip*(wet?({slick:.39,semi:.65,wet:.95,offroad:.77,sport:.75,comfort:.78,intermediate:.88}[c.tire]):1)*(offroad?(c.tire==='offroad'?.81:.42):1);
+ s.gripFactor=tireCondition(c,s.tireTemp,s.tireWear);s.brakeFade=brakeEfficiency(c,s.brakeTemp);
+ let mu=p.grip*s.gripFactor*(wet?({slick:.39,semi:.65,wet:.95,offroad:.77,sport:.75,comfort:.78,intermediate:.88}[c.tire]):1)*(offroad?(c.tire==='offroad'?.81:.42):1);
  const downforce=.5*1.225*v*v*p.area*p.cl,maxGrip=mu*(p.mass*9.81+downforce);
  const ratios=Array.from({length:c.gears},(_,i)=>3.25*Math.pow(.79/3.25,i/(c.gears-1)));
  s.gear=clamp(s.gear,1,c.gears);s.shiftTimer=Math.max(0,s.shiftTimer-dt);
@@ -61,9 +70,8 @@ export function stepVehicle(s,input,c,p,dt,surface='road'){
  s.rpm=Math.max(900,wheelRpm*ratios[s.gear-1]*c.finalDrive);
  if(c.gearbox==='auto'&&s.shiftTimer===0){if(s.rpm>c.redline*.91&&s.gear<c.gears){s.gear++;s.shiftTimer=.16;}else if(s.rpm<c.redline*.34&&s.gear>1){s.gear--;s.shiftTimer=.1;}}
  }else s.rpm=900+absV*125;
- const powerCurve=c.powertrain==='ev'?1:clamp(1-Math.pow((s.rpm/c.redline-.74)*1.07,2),.36,1);
  const electricFraction=c.powertrain==='ice'?0:s.battery>0?1:0;
- const availableHp=s.exploded?0:p.engineHp*powerCurve+p.electricHp*electricFraction;
+ const availableHp=s.exploded?0:enginePowerAtRpm(c,p,s.rpm)+p.electricHp*electricFraction;
  const derate=clamp(1-Math.max(0,s.temp-113)*.025-Math.max(0,s.damage-60)*.008,.3,1);
  let driveForce=availableHp*745.7*.84/Math.max(9,absV)*s.throttle*derate*(s.shiftTimer>0?.18:1);
  if(c.powertrain!=='ev'&&s.rpm>c.redline)driveForce*=.12;
@@ -77,7 +85,7 @@ export function stepVehicle(s,input,c,p,dt,surface='road'){
  let brakeForce=braking*Math.min(p.brake*p.mass*10.8,maxGrip*(c.abs?.98:.73));
  s.absActive=!!(c.abs&&braking&&kmh>15&&p.brake*p.mass*10.8>maxGrip);
  if(input.handbrake){brakeForce+=p.mass*4;lateral*=1+dt*.8;}
- const fade=clamp(1-Math.max(0,s.brakeTemp-650)*.0006,.5,1);brakeForce*=fade;
+ brakeForce*=s.brakeFade;
  const rolling=(offroad?.044:.014)*p.mass*9.81,drag=.5*1.225*p.cd*p.area*v*v*(c.activeAero&&!braking&&Math.abs(s.steer)<.015?.86:1);
  const regen=!gas&&!reverse&&c.powertrain!=='ice'?c.regen/100*p.mass*1.7:0;
  const resist=drag+rolling+brakeForce+regen,oldV=v;v+=(driveForce-Math.sign(v)*resist)/p.mass*dt;
@@ -99,6 +107,7 @@ export function stepVehicle(s,input,c,p,dt,surface='road'){
  s.x+=s.vx*dt;s.z+=s.vz*dt;s.speed=v;s.distance+=absV*dt;s.topSpeed=Math.max(s.topSpeed,kmh);
  s.gLong=(v-oldV)/Math.max(.001,dt)/9.81;s.gLat=s.yawRate*v/9.81;
  s.tireTemp=clamp(s.tireTemp+(s.slip*absV*.14+absV*.009-(s.tireTemp-28)*.025)*dt,25,220);
+ s.tireWear=clamp((s.tireWear||0)+absV*dt*(1+s.slip*12+Math.max(0,s.tireTemp-110)*.04)/(c.tire==='slick'?70000:c.tire==='semi'?100000:180000),0,1);
  s.brakeTemp=clamp(s.brakeTemp+(braking*absV*4-(s.brakeTemp-30)*(.025+absV*.001))*dt,28,1100);
  if(s.slip>.28&&absV>6)s.driftScore+=s.slip*absV*dt;
  const heat=p.heatLoad*s.throttle*(.6+kmh/300)*.48,cooling=p.cooling*(s.temp-35)*(.0025+kmh*.000018);
