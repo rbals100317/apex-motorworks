@@ -31,6 +31,11 @@ export function buildAncillaries(ctx,engine){
   k.box(ic,radW*.72,.105,.065,m.darkMetal,0,y,radZ+.02,.01);
   for(let i=0;i<10;i++)k.box(ic,radW*.72,.003,.068,m.chrome,0,y-.047+i*.0105,radZ+.02,.001);
   for(const s of [-1,1]){p.extrusion(ic,[[-.04,-.05],[-.05,-.025],[-.05,.025],[-.035,.05],[.035,.05],[.035,-.05]],.07,m.cast,[s*radW*.42,y,radZ+.02],.007);p.sleeve(ic,[s*radW*.43,y,radZ],[s*radW*.57,y,radZ-.07],.027,m.chrome);p.collar(ic,[s*radW*.55,y,radZ-.06],[s,0,-.4],.029,.04,m.coupler);}
+  const charge=p.assembly(cooling,'charge-circuit','과급 배관 · 인터쿨러 연결 · 바이패스 밸브'),inlet=[-radW*.57,y,radZ-.07],outlet=[radW*.57,y,radZ-.07],routeY=floor+.17,manifold=[-W*.48,routeY,ez+.06];
+  for(const source of engine.chargeOutlets||[])p.hose(charge,[source,[source[0],routeY+.04,source[2]+.12],manifold],.024,m.chrome);
+  if(engine.chargeOutlets?.length){p.hose(charge,[manifold,[-W*.48,routeY,radZ-.25],inlet],.027,m.chrome);p.hose(charge,[outlet,[W*.48,routeY,radZ-.28],[W*.48,routeY,ez+.12],[.14,engine.top+.025,engine.throttle[2]+.025],engine.throttle],.027,m.chrome);
+   const valve=[W*.48,routeY+.041,ez+.12];p.lathe(charge,[[.018,0],[.018,.025],[.027,.035],[.027,.047],[0,.047]],m.fuelRail,valve);p.hose(charge,[[valve[0],valve[1]+.048,valve[2]],[.2,engine.top+.045,ez],[0,engine.top+.061,ez]],.003,m.hose,{clamps:false});
+  }
  }
  if(c.oilCooler&&c.powertrain!=='ev'){const oil=p.assembly(cooling,'oil-cooler','오일 쿨러 · 피팅');k.box(oil,.25,.14,.06,m.cast,-W*.62,floor+.2,radZ,.012);for(let i=0;i<10;i++)k.box(oil,.23,.003,.01,m.darkMetal,-W*.62,floor+.14+i*.013,radZ+.034,.001);for(const s of [-1,1])p.hose(oil,[[-W*.6+s*.07,floor+.27,radZ],[-W*.58,floor+.1,ez+s*.07],[-.25,bottom+.06,ez+s*.05]],.01,m.hose,{braid:true});}
  const electric=part('electric','Battery modules and drive motors');

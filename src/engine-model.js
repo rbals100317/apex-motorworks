@@ -8,7 +8,7 @@ export function buildEngine(ctx){
  const bottom=floor+.13,top=Math.max(bottom+.17,Math.min(belt-.15,l.height(Math.min(L-.03,ez+.45))-.14,l.height(Math.max(-L+.03,ez-.45))-.14)),h=top-bottom;
  const cy={I3:3,I4:4,I6:6,F4:4,F6:6,V6:6,V8:8,V10:10,V12:12,V16:16,W16:16}[c.engine],flat=c.engine[0]==='F',inline=c.engine[0]==='I',banks=inline?1:c.engine==='W16'?4:2,count=cy/banks;
  const len=Math.min(.88,.3+count*.065,Math.max(.27,(ez>0?L-frontBase:L+rearBase)-.12)),ew=flat?.68:inline?.28:.53;
- const turboRoutes=[];
+ const turboRoutes=[],chargeOutlets=[];
  const core=p.assembly(system,'engine-core','엔진 본체 · 흡기 매니폴드');
  // A stepped casting, gasket flange and ribbed sump form a continuous crankcase.
  sculptCrankcase(core,k,p,m,low,{ew,h,bottom,ez,len,count});
@@ -72,19 +72,24 @@ export function buildEngine(ctx){
    const turbo=p.assembly(core,'turbo-'+i,`터보차저 ${i+1} · 임펠러 · 배기 하우징`);turbo.position.set(x,y,z);turbo.rotation.y=s*Math.PI/2;
    buildTurbo(turbo,k,p,m,low);
    turboRoutes.push({side:s,inlet:[x-s*.092,y+.018,z-s*.091],outlet:[x-s*.145,y,z]});
-   p.hose(intake,[[x,y+.018,z-s*.091],[x,y+.052,z-s*.13],[s*.34,top+.025,z+.06],[s*.16,top+.06,ez+len*.38],[0,top+.027,ez+len*.57]],.024,m.chrome);
-   p.collar(intake,[s*.34,top+.025,z+.06],[s*.18,-.04,-.05],.026,.045,m.coupler);
+   chargeOutlets.push([x,y+.018,z-s*.091]);
+   if(!c.intercooler)p.hose(intake,[[x,y+.018,z-s*.091],[x,y+.052,z-s*.13],[s*.34,top+.025,z+.06],[s*.16,top+.06,ez+len*.38],[0,top+.027,ez+len*.57]],.024,m.chrome);
+   if(!c.intercooler)p.collar(intake,[s*.34,top+.025,z+.06],[s*.18,-.04,-.05],.026,.045,m.coupler);
    p.hose(system,[[x-s*.045,y-.043,z],[s*.29,bottom-.012,z],[s*.2,bottom+.01,ez]],.006,m.hose,{braid:true});
   }
  }
- const pulleyZ=ez+len*.54;
- for(const [x,y,r]of [[0,bottom+.067,.064],[.145,bottom+.12,.042]]){
-  const pulley=p.assembly(core,'accessory-'+x,'크랭크 풀리 · 보조 구동');pulley.position.set(x,y,pulleyZ);
+ const pulleyZ=ez+len*.54,auxX=ew*.5+.065;
+ for(const [x,y,r]of [[0,bottom+.067,.064],[auxX,bottom+.12,.042]]){
+  const pulley=p.assembly(core,'accessory-'+x,x===0?'크랭크 풀리':'발전기 구동 풀리');pulley.position.set(x,y,pulleyZ);
   p.lathe(pulley,[[r*.5,-.01],[r,-.01],[r,.003],[r*.94,.007],[r,.011],[r,.022],[r*.5,.022],[r*.5,-.01]],m.darkMetal,[0,0,0],'z');
   for(let i=0;i<5;i++){const a=i*Math.PI*2/5;k.rod(pulley,[Math.cos(a)*r*.2,Math.sin(a)*r*.2,.021],[Math.cos(a)*r*.76,Math.sin(a)*r*.76,.021],.005,m.chrome);}
   p.fastener(pulley,[0,0,.027],'z',.009);rig.pulleys.push(pulley);
  }
- k.pipe(core,[[0,bottom+.003,pulleyZ+.009],[.17,bottom+.085,pulleyZ+.009],[.145,bottom+.161,pulleyZ+.009],[-.055,bottom+.1,pulleyZ+.009],[0,bottom+.003,pulleyZ+.009]],.006,m.rubber);
+ // The belt is a closed flat band tangent to both pulley profiles.
+ const a=[0,bottom+.067],b=[auxX,bottom+.12],angle=Math.atan2(b[1]-a[1],b[0]-a[0]),theta=Math.acos((.064-.042)/Math.hypot(b[0]-a[0],b[1]-a[1]));
+ const beltLoop=shrink=>{const out=[];for(let i=0;i<=20;i++){const t=angle+theta+(Math.PI*2-2*theta)*i/20;out.push([a[0]+Math.cos(t)*(.064-shrink),a[1]+Math.sin(t)*(.064-shrink)]);}for(let i=0;i<=16;i++){const t=angle-theta+2*theta*i/16;out.push([b[0]+Math.cos(t)*(.042-shrink),b[1]+Math.sin(t)*(.042-shrink)]);}return out;};
+ p.plate(core,beltLoop(-.0015),[beltLoop(.002)],.009,m.rubber,[0,0,pulleyZ+.011],'z',0);
+
  const exhaust=p.assembly(system,'exhaust','배기 매니폴드 · 머플러 · 팁');
  for(const s of (c.exhaust==='single'?[1]:[-1,1])){
   const x=s*.43,ey=floor+.05,collector=inline?.22*.96:s*(flat?.4:.32)*.96;
@@ -104,7 +109,7 @@ export function buildEngine(ctx){
  }
  const tips={single:[.53],twin:[-.53,.53],quad:[-.65,-.48,.48,.65],center:[-.1,.1]}[c.exhaust];
  for(const x of tips){const y=floor+.16,s=x<0?-1:1;p.hose(exhaust,[[s*.43,floor+.075,-L+.26],[x,floor+.1,-L+.15],[x,y,-L+.005]],.027,m.exhaust,{clamps:false});p.lathe(exhaust,[[.031,.02],[.044,-.015],[.054,-.105],[.054,-.13],[.046,-.13],[.046,-.105],[.028,-.015],[.027,.02]],m.chrome,[x,y,-L],'z');p.sleeve(exhaust,[x,y,-L-.025],[x,y,-L-.117],.045,m.dark,.039);}
- return {bottom,top,height:h,length:len};
+ return {bottom,top,height:h,length:len,width:ew,core,chargeOutlets,throttle:[0,top+.027,ez+len*.57]};
 }
 function buildTurbo(g,k,p,m,low){
  // Variable-section snail casting: the scroll grows into its tangential outlet.

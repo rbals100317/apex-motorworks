@@ -12,7 +12,7 @@ test('all heritage bases load, simulate finite values, and preserve their geomet
  const shapes=new Set();
  for(const base of BASE_BUILDS){const c=config(base.config),loaded=sanitizeConfig(JSON.parse(JSON.stringify(c)));assert.deepEqual(loaded,c,base.id);const car=makeCar(c,true);shapes.add(c.body);assert.equal(car.userData.wheels.length,4);assert.equal(car.userData.doors.length,getBodyProfile(c.body).fourDoor?4:2);
   for(const v of Object.values(calculate(c)))if(typeof v==='number')assert(Number.isFinite(v),base.id);
-  let triangles=0,draws=0;car.traverse(o=>{if(!o.isMesh)return;draws++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;for(const v of o.geometry.attributes.position.array)assert(Number.isFinite(v),base.id);});assert(triangles<250000,base.id+' fallback budget');assert(draws<440,base.id+' draw budget');disposeCar(car);
+  let triangles=0,draws=0;car.traverse(o=>{if(!o.isMesh)return;draws++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;for(const v of o.geometry.attributes.position.array)assert(Number.isFinite(v),base.id);});assert(triangles<300000,base.id+' fallback budget');assert(draws<560,base.id+' draw budget');disposeCar(car);
  }
  assert.equal(shapes.size,BASE_BUILDS.length);
 });

@@ -11,3 +11,10 @@
 | [Porsche: The flat engine tradition](https://newsroom.porsche.com/en_US/technology/porsche-flat-engine-sports-car-tradition-design-principle-internal-combustion-engine-lightweight-power-dynamic-15767.html) | 중앙 크랭크축 양쪽으로 놓인 낮은 수평대향 실린더 뱅크 |
 
 실린더 수와 뱅크 배치, 주조 하우징과 연결 부품은 선택한 차량 규격에 맞춰 단순화됩니다. 엔진 내부는 정적 검사 모델입니다. 제조사별 밸브 타이밍, 실측 간극, 정확한 크랭크 위상 및 유체 흐름까지 계산하는 기계 CAD/정비 시뮬레이터는 아닙니다.
+
+## v6 exterior and cockpit study
+
+- Porsche Newsroom, [911 exterior: design and body](https://newsroom.porsche.com/en/press-kits/911/Exterior--design-and-body.html): headlamp integration, cooling apertures, rear lamp and bumper organization.
+- Mazda UK, [MX-5 styling](https://mazdamediapacks.com/en/mazda-mx-5-roadster-and-mx-5-rf/product-details/styling.html): compact roadster proportions, swept lamps, bonnet and fender transitions.
+
+These references informed the original APEX procedural surfaces, without copying manufacturer imagery, CAD assets, badges, or exact production dimensions. The internal additions are simplified static inspection assemblies; their presence does not simulate their electrical or fluid behavior.

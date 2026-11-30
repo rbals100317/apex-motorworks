@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {precisionKit} from './precision-kit.js';
+import {surfaceKit} from './surface-kit.js';
 // Seat shells and trim are kept as real surfaces, including upholstery seams.
 export function buildSeat(g,k,m,low,c,position,index){
  const p=precisionKit(k,m,low),seat=p.assembly(g,'seat-'+index,index===0?'운전석 · 시트 레일 · 스티치':'동승석 · 시트 레일 · 스티치');seat.position.set(...position);
@@ -15,14 +16,17 @@ export function buildSeat(g,k,m,low,c,position,index){
   k.pipe(seat,[[side*.135,.05,.18],[side*.14,.067,.02],[side*.14,.053,-.14]],.0017,m.stitch,18);
  }
  const back=p.assembly(seat,'seat-back-'+index,index===0?'운전석 등받이 · 헤드레스트':'동승석 등받이 · 헤드레스트');
- for(const sign of [-1,1])k.grid(back,low?14:24,low?14:24,(u,v)=>{const width=.16+.035*Math.sin(v*Math.PI)-.02*v,x=(u*2-1)*width,y=.04+v*backHeight,z=-.165-v*.065+Math.abs(u*2-1)**3*.065+(sign<0?-.046:0);return[x,y,z];},sign>0?m.upholstery:shell,sign<0);
+ const skin=surfaceKit(k,low),backPoint=(q,v,depth=0)=>{const width=.16+.045*Math.sin(v*Math.PI)-.02*v;return[q*width,.04+v*backHeight,-.165-v*.075+.022*Math.sin(v*Math.PI)+Math.abs(q)**3*.072-depth];};
+ const outer=[[-1,0],[1,0],[1,1],[-1,1]],holes=c.seat==='bucket'?[-1,1].map(side=>skin.rounded([[side*.2,.74],[side*.2,.88],[side*.65,.88],[side*.65,.74]],.2)):[];
+ skin.skin(back,outer,holes,(q,v)=>backPoint(q,v),m.upholstery,low?2:4);skin.skin(back,outer,holes,(q,v)=>backPoint(q,v,.035),shell,low?2:3);skin.wall(back,outer,backPoint,.035,m.leather,1);
+ for(const hole of holes){skin.wall(back,hole,backPoint,.035,m.dark,1);skin.loop(back,hole,backPoint,.0035,m.dark);}
  for(const side of [-1,1]){
-  k.pipe(back,[[side*.16,.07,-.11],[side*.187,.21,-.1],[side*.17,.38,-.15],[side*.14,.475,-.18]],.016,shell,28);
-  k.pipe(back,[[side*.12,.09,-.16],[side*.135,.25,-.172],[side*.12,.44,-.205]],.0017,m.stitch,28);
+  k.pipe(back,Array.from({length:18},(_,i)=>backPoint(side*.94,i/17)),.012,m.leather,low?20:40);
+  k.pipe(back,Array.from({length:18},(_,i)=>backPoint(side*.72,.05+i*.87/17,-.002)),.0016,m.stitch,low?20:40);
   k.rod(back,[side*.065,.445,-.23],[side*.065,.49,-.23],.008,m.chrome);
  }
  p.extrusion(back,[[-.105,-.042],[-.098,.045],[-.076,.064],[.076,.064],[.098,.045],[.105,-.042]],.071,m.leather,[0,.503,-.232],.015);
- for(let i=0;i<5;i++){const y=.125+i*.055;k.pipe(back,[[-.11,y,-.165-(y-.055)/backHeight*.065],[0,y+.004,-.165-(y-.055)/backHeight*.065],[.11,y,-.165-(y-.055)/backHeight*.065]],.0012,m.stitch,12);}
+ for(let i=0;i<5;i++)k.pipe(back,Array.from({length:10},(_,j)=>backPoint(-.65+j*1.3/9,.16+i*.115,-.0015)),.0012,m.stitch,16);
  const hinge=p.annulus(seat,.033,.014,.018,m.darkMetal,[.198,.018,-.145],'x');p.fastener(seat,[.211,.018,-.145],'x',.011);
  k.rod(seat,[-.14,-.056,.17],[.14,-.056,.17],.006,m.chrome);
  if(c.seat==='bucket')for(const side of [-1,1]){
@@ -30,17 +34,4 @@ export function buildSeat(g,k,m,low,c,position,index){
   k.box(seat,.038,.02,.008,m.dark,side*.075,.43,-.2,.005);k.box(seat,.036,.027,.008,m.chrome,side*.042,.071,-.075,.005);
  }
  return seat;
-}
-export function detailDashboard(g,k,m,low,{sx,sy,sz,dashZ,belt,floorY,frontBase,seatZ}){
- const p=precisionKit(k,m,low);
- const centre=p.assembly(g,'console','센터 콘솔 · 공조 스위치 · 변속 레버');
- for(const side of [-1,1]){k.pipe(centre,[[side*.085,floorY+.126,seatZ-.13],[side*.085,floorY+.126,seatZ+.23],[side*.09,belt-.08,dashZ-.13]],.002,m.stitch,20);}
- for(let i=0;i<3;i++){const x=(i-1)*.043;p.annulus(centre,.015,.009,.008,m.chrome,[x,belt-.062,dashZ-.15]);k.cyl(centre,.01,.013,m.dark,x,belt-.062,dashZ-.153,'z',12);k.box(centre,.002,.007,.002,m.lamp,x,belt-.057,dashZ-.162,.001);}
- p.lathe(centre,[[.04,0],[.034,.012],[.028,.029],[.021,.047],[.014,.065]],m.leather,[0,floorY+.122,seatZ+.26]);
- for(let i=0;i<4;i++)k.ring(centre,.035-i*.006,.002,m.dark,0,floorY+.128+i*.014,seatZ+.26,'y');
- for(const side of [-1,1])p.annulus(centre,.03,.025,.015,m.darkMetal,[side*.043,floorY+.126,seatZ-.055],'y');
- const binnacle=p.assembly(g,'instruments','계기판 · 차광 후드 · 조작 스위치');
- k.pipe(binnacle,[[sx-.16,belt+.012,dashZ-.13],[sx-.14,belt+.105,dashZ-.13],[sx,belt+.12,dashZ-.13],[sx+.14,belt+.105,dashZ-.13],[sx+.16,belt+.012,dashZ-.13]],.013,m.leather,40);
- for(const side of [-1,1]){k.rod(binnacle,[sx+side*.025,sy-.025,sz+.025],[sx+side*.14,sy-.025,sz+.012],.006,m.darkMetal);k.box(binnacle,.035,.018,.026,m.dark,sx+side*.14,sy-.025,sz+.012,.007);}
- for(const x of [sx-.06,sx+.045])for(let i=0;i<3;i++)k.box(g,.037,.004,.003,m.rubber,x,floorY+.058+i*.019,frontBase-.034,.001);
 }

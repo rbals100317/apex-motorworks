@@ -10,9 +10,16 @@ export function vehicleLayout(c){
  function width(z){const t=z/L,nose=Math.max(0,(t-.42)/.58),tail=Math.max(0,(-t-.68)/.32),hump=Math.max(Math.exp(-(((z-wb/2)/.54)**2)),Math.exp(-(((z+wb/2)/.6)**2)));return W*(1-shape.taper*nose*nose-.055*tail-shape.waist*Math.exp(-t*t*7))+c.fenderWidth/100*hump;}
  function height(z){const t=z/L;return belt-shape.nose*Math.max(0,(t-.35)/.65)**1.6-shape.tail*Math.max(0,(-t-.6)/.4);}
  function archBottom(z){let y=floor+.065;for(const wz of [-wb/2,wb/2]){const d=z-wz;if(Math.abs(d)<arch)y=Math.max(y,R+Math.sqrt(Math.max(0,arch*arch-d*d)));}return y;}
- function surfaceZ(x,z){const t=Math.max(0,(z/L-.72)/.28);return z-(shape.roundNose?.16:shape.boxy?.025:.075)*Math.pow(Math.abs(x)/Math.max(.1,width(z)),3)*t*t;}
- function deckY(x,z){const a=Math.min(1,Math.abs(x)/(width(z)*.86)),edge=Math.max(height(z)+.025,archBottom(z)+.032),crown=shape.angular?.014:.04;const mound=shape.roundNose?.105*Math.exp(-(((Math.abs(x)/width(z)-.75)/.23)**2))*Math.exp(-(((z-(L-.22))/.4)**2)):0;return height(z)+crown*(1-a*a)+(edge-height(z))*Math.pow(a,3)+mound;}
- function sidePoint(z,t,side){const w=width(z),bottom=archBottom(z),top=deckY(w*.86,z);const rows=[[w*.93,bottom],[w*.99,bottom+(top-bottom)*.16],[w,bottom+(top-bottom)*.56],[w*.996,top-.012],[w*.94,top+.008],[w*.86,top]];const q=t*(rows.length-1),a=Math.min(rows.length-2,Math.floor(q)),f=q-a;const px=side*(rows[a][0]*(1-f)+rows[a+1][0]*f);return[px,rows[a][1]*(1-f)+rows[a+1][1]*f,surfaceZ(px,z)];}
+ function surfaceZ(x,z){const front=Math.max(0,(z/L-.65)/.35),rear=Math.max(0,(-z/L-.72)/.28),a=Math.abs(x)/Math.max(.1,width(z));return z-(shape.roundNose?.24:shape.boxy?.055:shape.angular?.09:.21)*a**2.6*front**2+(shape.boxy?.035:.13)*a**2.6*rear**2;}
+ function deckY(x,z){const a=Math.min(1,Math.abs(x)/(width(z)*.86)),edge=Math.max(height(z)+.035,archBottom(z)+.042),crown=shape.angular?.016:shape.boxy?.027:.062;const mound=(shape.roundNose?.115:shape.open?.065:.035)*Math.exp(-(((Math.abs(x)/width(z)-.72)/.23)**2))*Math.exp(-(((z-(L-.28))/.48)**2));const swage=(shape.angular?.012:.023)*Math.exp(-(((a-.57)/.11)**2))*Math.sin(Math.max(0,Math.min(1,(z-frontBase)/(L-frontBase)))*Math.PI);return height(z)+crown*(1-a*a)+(edge-height(z))*a**3+mound+swage;}
+ function sidePoint(z,t,side){
+  const w=width(z),bottom=archBottom(z),top=Math.max(deckY(w*.86,z),bottom+.035),waist=shape.boxy?.003:shape.angular?.012:.031;
+  const xs=[.93,.963,.989,1,1,.991,.956,.899,.86],ys=[0,.065,.19,.40,.65,.82,.94,.99,1],q=Math.max(0,Math.min(1,t))*8,i=Math.min(7,Math.floor(q)),f=q-i;
+  const cubic=arr=>{const a=arr[Math.max(0,i-1)],b=arr[i],c=arr[i+1],d=arr[Math.min(8,i+2)],v=(c-a)*.5,w=(d-b)*.5;return(2*f**3-3*f*f+1)*b+(f**3-2*f*f+f)*v+(-2*f**3+3*f*f)*c+(f**3-f*f)*w;};
+  const hollow=waist*Math.exp(-((z/(wb*.33))**4))*Math.sin(t*Math.PI)**2,px=side*(w*cubic(xs)-hollow),py=bottom+(top-bottom)*cubic(ys);return[px,py,surfaceZ(px,z)];
+ }
  const engineZ=c.enginePosition==='front'?(frontBase+L)*.5:c.enginePosition==='rear'?(-L+rearBase)*.5:Math.max(-L+.48,rearBase-.4);
- return {shape,L,W,wb,R,floor,ride,belt,roof,frontBase,rearBase,roofFront,roofRear,roofW,baseW,tireWidth,wheelX,arch,engineZ,width,height,archBottom,deckY,sidePoint,surfaceZ};
+ const roofCrown=u=>(shape.boxy?.016:.048)*Math.sin(u*Math.PI)+(shape.doubleBubble?.022*Math.sin(u*2*Math.PI)**2:0);
+ function glassPoint(front,u,v){const z0=front?frontBase:rearBase,z1=front?roofFront:roofRear,rw=front?roofW:roofW*.96,ease=!shape.angular&&!shape.boxy?Math.sin(v*Math.PI/2):v;return[(u*2-1)*(baseW*(1-v)+rw*v),belt+.045+(roof-belt-.045)*ease+.014*Math.sin(u*Math.PI)*Math.sin(v*Math.PI)+roofCrown(u)*v*v,z0+(z1-z0)*v+(front?.025:-.025)*Math.sin(u*Math.PI)*Math.sin(v*Math.PI)];}
+ return {shape,L,W,wb,R,floor,ride,belt,roof,frontBase,rearBase,roofFront,roofRear,roofW,baseW,tireWidth,wheelX,arch,engineZ,width,height,archBottom,deckY,sidePoint,surfaceZ,roofCrown,glassPoint};
 }
