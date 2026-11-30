@@ -67,7 +67,7 @@ export function buildCockpit(ctx){
   const x=side*seatX,buckle=[x-side*.18,floorY+.16,seatZ+.08];k.box(belts,.029,.043,.025,m.dark,...buckle,.006);k.box(belts,.023,.006,.021,m.caliper,buckle[0],buckle[1]+.024,buckle[2],.003);
   if(c.seat!=='bucket'){
    const route=[[x+side*.17,floorY+.54,seatZ-.21],[x+side*.14,floorY+.48,seatZ-.14],[x-side*.07,floorY+.24,seatZ+.04],buckle];
-   const curve=new THREE.CatmullRomCurve3(route.map(a=>new THREE.Vector3(...a)));k.grid(belts,low?16:28,1,(u,v)=>{const a=curve.getPoint(u);a.x+=(v-.5)*.03;return a.toArray();},m.seal);
+   const curve=new THREE.CatmullRomCurve3(route.map(a=>new THREE.Vector3(...a)));k.grid(belts,low?16:28,1,(u,v)=>{const a=curve.getPoint(u);a.x+=(v-.5)*.03;return a.toArray();},m.belt);
    p.fastener(belts,route[0],'z',.007);
   }
  }

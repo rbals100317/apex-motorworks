@@ -51,7 +51,7 @@ export function buildRearCabin(ctx,parent,seatZ,seatX){
    k.box(bench,.18,.10,.07,m.leather,x,hrY,benchZ-.25,.025);
    k.box(bench,.028,.033,.028,m.dark,x-side*w*.38,seatY+.08,benchZ+.04,.005);
    k.box(bench,.022,.006,.022,m.caliper,x-side*w*.38,seatY+.099,benchZ+.04,.002);
-   k.grid(bench,1,16,(u,v)=>{const a=back(side*.83,.95),b=[x-side*w*.38,seatY+.09,benchZ+.04];return[a[0]+(b[0]-a[0])*v+(u-.5)*.025,a[1]+(b[1]-a[1])*v,a[2]+(b[2]-a[2])*v+.008];},m.seal);
+   k.grid(bench,1,16,(u,v)=>{const a=back(side*.83,.95),b=[x-side*w*.38,seatY+.09,benchZ+.04];return[a[0]+(b[0]-a[0])*v+(u-.5)*.025,a[1]+(b[1]-a[1])*v,a[2]+(b[2]-a[2])*v+.008];},m.belt);
   }
  }else if(depth>.28){
   // Flush lids follow the deck; no loose boxes or brackets above the body.

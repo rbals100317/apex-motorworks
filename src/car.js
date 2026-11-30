@@ -20,11 +20,11 @@ export function makeCar(input,low=false){
  let body;if(c.body==='formula')buildFormula(ctx);else{body=buildBody(ctx);buildCockpit(ctx);}
  const wing=buildAero(ctx,body);
  // Batch rigid details by material, preserving every hinge/pivot as a group.
- k.batch(root);
+ k.batch(root);const buildStats=k.finish(root);
  root.traverse(o=>{if(o.isMesh&&!Array.isArray(o.material))o.userData.occluder=[m.paint,m.leather,m.upholstery,m.rubber].includes(o.material);});
  root.traverse(g=>{if(g.userData.detail)g.userData.detailBase=g.position.clone();});
  parts.forEach(g=>{g.userData.base=g.position.clone();g.userData.baseRotation=g.rotation.clone();});
- root.userData={parts,wheels,doors,hoods,wing,brakeLights,config:c,layout:l,rig,materials:m,ownedMaterials:Object.values(m),textures,ownedTextures:Object.values(textures).filter(Boolean)};
+ root.userData={buildStats,parts,wheels,doors,hoods,wing,brakeLights,config:c,layout:l,rig,materials:m,ownedMaterials:Object.values(m),textures,ownedTextures:Object.values(textures).filter(Boolean)};
  setCarView(root,{});
  return root;
 }

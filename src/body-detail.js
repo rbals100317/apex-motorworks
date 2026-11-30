@@ -36,13 +36,22 @@ export function detailDoor(ctx,g,z0,z1,side){
 }
 
 export function detailMirror(ctx,g,side,z){
- const {l,k,m,low}=ctx,p=precisionKit(k,m,low),x=side*(l.width(z)+.11),y=l.belt+.11,mirror=p.assembly(g,'mirror-'+side,`${side<0?'좌측':'우측'} 미러 · 하우징 · 방향지시등`);
- k.pipe(mirror,[[side*l.baseW,y-.025,z+.035],[side*(l.width(z)+.045),y-.035,z+.025],[x,y-.012,z]],.013,m.darkMetal,18);
- k.grid(mirror,low?24:40,low?12:20,(u,v)=>{const a=u*Math.PI*2,b=v*Math.PI;return[x+Math.cos(a)*Math.sin(b)*.106,y+Math.sin(a)*Math.sin(b)*.045,z+Math.cos(b)*.105];},m.paint);
- const outline=Array.from({length:32},(_,i)=>{const a=i/32*Math.PI*2;return[x+Math.cos(a)*.089,y+Math.sin(a)*.032,z-.077-Math.cos(a)*side*.015];});
- k.pipe(mirror,[...outline,outline[0]],.005,m.seal,48);
- const surface=surfaceKit(k,low);surface.skin(mirror,surface.oval(0,0,1,1),[],(u,v)=>[x+u*.088,y+v*.031,z-.079-u*side*.015],m.mirror,1);
- k.pipe(mirror,[[x-side*.082,y-.014,z+.046],[x,y-.017,z+.1],[x+side*.078,y-.014,z+.056]],.004,m.lamp,24);
+ const {c,l,k,m,low}=ctx,p=precisionKit(k,m,low),style=c.mirrorStyle||'aero',classic=style==='classic',race=style==='stalk',x=side*(l.width(z)+(race?.16:.11)),y=l.belt+(race?.16:.11);
+ const mirror=p.assembly(g,'mirror-'+side,`${side<0?'좌측':'우측'} ${classic?'라운드':race?'GT':'에어로'} 미러 · 개방형 하우징 · 유리 · 조절 조인트`);
+ const base=[side*l.baseW,y-.025,z+.035],neck=[x,y-.027,z+.026];
+ k.pipe(mirror,[base,[side*(l.width(z)+.045),y-(race?.075:.035),z+.025],neck],classic?.009:race?.009:.013,classic?m.chrome:m.darkMetal,24);
+ p.joint(mirror,neck,classic?.017:.014,'x');p.fastener(mirror,[neck[0]+side*.014,neck[1],neck[2]],side>0?'x':'-x',.004);
+ k.box(mirror,.023,.048,.061,m.seal,...base,.014);
+ const rx=classic?.075:race?.092:.106,ry=classic?.075:race?.031:.045,rz=classic?.039:race?.075:.105,back=-.65,edge=Math.sqrt(1-back*back),material=classic?m.chrome:race?m.trim:m.paint;
+ // The shell ends at the rear rim. Reflective glass is not buried inside a
+ // closed ellipsoid, and its sealing lip shares the exact aperture boundary.
+ k.grid(mirror,low?28:48,low?12:20,(u,v)=>{const a=u*Math.PI*2,b=v*Math.acos(back);return[x+Math.cos(a)*Math.sin(b)*rx,y+Math.sin(a)*Math.sin(b)*ry,z+Math.cos(b)*rz];},material);
+ const oval=Array.from({length:low?32:56},(_,i)=>{const a=i/(low?32:56)*Math.PI*2;return[x+Math.cos(a)*rx*edge,y+Math.sin(a)*ry*edge,z+back*rz-.001];});
+ k.pipe(mirror,[...oval,oval[0]],.0035,m.seal,low?40:64);
+ const surface=surfaceKit(k,low);surface.skin(mirror,surface.oval(0,0,1,1),[],(u,v)=>[x+u*rx*edge*.96,y+v*ry*edge*.94,z+back*rz-.002-.0015*(1-u*u-v*v)],m.mirror,1);
+ if(!classic){const curve=Array.from({length:13},(_,i)=>{const a=-.85+i*1.7/12;return[x+Math.sin(a)*rx*.94,y-.012,z+Math.cos(a)*rz*.94];});k.pipe(mirror,curve,.004,m.dark,24);k.pipe(mirror,curve.map(([a,b,d])=>[a,b,d+.002]),.0022,m.amber,24);}
+ for(const dx of [-.035,.035])p.fastener(mirror,[x+dx,y-ry*.68,z+.01],'-y',.003);
+ mirror.userData.mirrorStyle=style;
 }
 
 export function finishBody(ctx,body,cabin){

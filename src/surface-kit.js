@@ -44,5 +44,16 @@ export function surfaceKit(k,low){
   const minX=Math.min(...outline.map(p=>p[0])),maxX=Math.max(...outline.map(p=>p[0])),minY=Math.min(...outline.map(p=>p[1])),maxY=Math.max(...outline.map(p=>p[1]));
   let row=0;for(let y=minY+yStep/2;y<maxY;y+=yStep*.75,row++)for(let x=minX+xStep/2+(row%2)*xStep/2;x<maxX;x+=xStep){const hex=Array.from({length:6},(_,i)=>{const a=Math.PI/3*i+Math.PI/6;return[x+Math.cos(a)*xStep*.54,y+Math.sin(a)*yStep*.48];});if(hex.every(p=>inside(p,outline)))for(let i=0;i<6;i++)k.rod(parent,map(...hex[i],depth),map(...hex[(i+1)%6],depth),r,material,low?5:8);}
  }
- return{rounded,oval,skin,loop,wall,inside,honeycomb};
+ function grille(parent,outline,map,style,options={}){
+  if(!style||style==='honeycomb')return honeycomb(parent,outline,map,options);
+  const {depth=.04,material}=options,directions=style==='mesh'?[[1,.7],[1,-.7]]:[[1,0]];
+  for(const [dx,dy]of directions){const nx=-dy,ny=dx,offsets=outline.map(([x,y])=>x*nx+y*ny),step=style==='mesh'?(low?.07:.045):.09;
+   for(let off=Math.min(...offsets)+step*.5;off<Math.max(...offsets);off+=step){const intersections=[];
+    for(let i=0;i<outline.length;i++){const a=outline[i],b=outline[(i+1)%outline.length],va=a[0]*nx+a[1]*ny,vb=b[0]*nx+b[1]*ny;if((va>off)===(vb>off))continue;const t=(off-va)/(vb-va);intersections.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}
+    intersections.sort((a,b)=>(a[0]-b[0])*dx+(a[1]-b[1])*dy);
+    for(let i=0;i+1<intersections.length;i+=2){const a=intersections[i],b=intersections[i+1],points=Array.from({length:9},(_,j)=>map(a[0]+(b[0]-a[0])*j/8,a[1]+(b[1]-a[1])*j/8,depth));k.pipe(parent,points,style==='mesh'?.0018:.005,material,low?10:18);}
+   }
+  }
+ }
+ return{rounded,oval,skin,loop,wall,inside,honeycomb,grille};
 }

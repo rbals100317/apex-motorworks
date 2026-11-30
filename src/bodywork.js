@@ -19,7 +19,7 @@ export function buildBody(ctx){
    const map=(u,v,depth=0)=>{const point=sidePoint(z0+(z1-z0)*u,v,side);point[0]-=side*depth;return point;},opening=surface.rounded([[.055,.25],[.065,.72],[.35,.69],[.29,.47]],.1);
    const skin=surface.skin(g,[[0,0],[1,0],[1,1],[0,1]],[opening],map,m.paint,low?2:4);skin.name='Perforated door intake skin';skin.userData.keep=true;
    const duct=precision.assembly(g,'side-intake-'+side,'측면 흡기구 · 깊은 덕트');surface.wall(duct,opening,map,.037,m.darkMetal,.78);surface.loop(duct,opening,map,.0025,m.seal);
-   surface.honeycomb(duct,opening,map,{xStep:low?.07:.04,yStep:low?.12:.08,depth:.022,r:.0015,material:m.dark});
+   surface.grille(duct,opening,map,c.grilleStyle,{xStep:low?.07:.04,yStep:low?.12:.08,depth:.022,r:.0015,material:m.dark});
   }else grid(g,Math.max(8,Math.ceil((z1-z0)*(low?22:44))),low?16:32,(u,v)=>sidePoint(z0+(z1-z0)*u,v,side),m.paint,side<0);
   const a=Math.max(z0,rearBase),b=Math.min(z1,frontBase);if(b>a)grid(g,low?8:20,2,(u,v)=>{const z=a+(b-a)*u,out=sidePoint(z,1,side);return[side*baseW*(1-v)+out[0]*v,(belt+.045)*(1-v)+out[1]*v,z];},m.paint,side<0);
  }
@@ -53,8 +53,8 @@ export function buildBody(ctx){
   const g=part('body',label),front=z0>0,id=front?'bonnet':'rear-deck',holes=[],vents=[];
   g.userData.detail={id,label:front?'보닛 · 이중 패널 · 루버':'리어 데크 · 패널 보강'};
   const map=(q,t,depth=0)=>{const z=z0+(z1-z0)*t,x=q*width(z)*.86;return[x,deckY(x,z)-depth,l.surfaceZ(x,z)];};
-  if(['vented','louver'].includes(c.hood)||(c.enginePosition==='rear'&&!front))for(const side of [-1,1]){
-   const loop=surface.rounded([[side*.28,.26],[side*.28,.74],[side*.59,.74],[side*.63,.26]],.13);holes.push(loop);vents.push({loop,side,kind:'bonnet'});
+  if(['vented','louver','naca'].includes(c.hood)||(c.enginePosition==='rear'&&!front))for(const side of [-1,1]){
+   const loop=c.hood==='naca'?surface.rounded([[side*.43,.75],[side*.37,.58],[side*.25,.25],[side*.65,.25],[side*.53,.58]],.08):surface.rounded([[side*.28,.26],[side*.28,.74],[side*.59,.74],[side*.63,.26]],.13);holes.push(loop);vents.push({loop,side,kind:c.hood==='naca'?'naca':'bonnet'});
   }
   if(c.body==='prototype'&&!front)for(const side of [-1,1])for(let i=0;i<5;i++){
    const zz=-wb/2-.16+i*.075,t=(zz-z0)/(z1-z0),dt=.025/(z1-z0);if(t-dt<.04||t+dt>.96)continue;
@@ -70,7 +70,7 @@ export function buildBody(ctx){
   }
   for(const t of [.08,.92])pipe(liner,Array.from({length:12},(_,i)=>map(-.81+i*1.62/11,t,.023)),.009,m.frame,24);
   const latch=map(0,front?.9:.1,.023);rod(liner,[latch[0]-.02,latch[1],latch[2]],[latch[0]-.02,latch[1]-.022,latch[2]],.004,m.chrome);rod(liner,[latch[0]-.02,latch[1]-.022,latch[2]],[latch[0]+.02,latch[1]-.022,latch[2]],.004,m.chrome);rod(liner,[latch[0]+.02,latch[1]-.022,latch[2]],[latch[0]+.02,latch[1],latch[2]],.004,m.chrome);
-  vents.forEach(({loop,side,kind},index)=>{const vent=precision.assembly(g,id+'-vent-'+index,kind==='fender'?'곡면 펜더 추출구 · 루버':'관통 루버 · 배출 덕트');surface.wall(vent,loop,map,.038,m.darkMetal,.96);surface.loop(vent,loop,map,.002,m.seal);
+  vents.forEach(({loop,side,kind},index)=>{const vent=precision.assembly(g,id+'-vent-'+index,kind==='fender'?'곡면 펜더 추출구 · 루버':kind==='naca'?'매립형 NACA 덕트 · 하강 램프':'관통 루버 · 배출 덕트');if(kind==='naca'){const ramp=(q,t,depth=0)=>map(q,t,.004+Math.max(0,(.75-t)/.5)*.045+depth);surface.skin(vent,loop,[],ramp,m.trim,low?1:3);surface.wall(vent,loop,map,.048,m.darkMetal,1);surface.loop(vent,loop,(q,t)=>map(q,t,-.001),.0015,m.seal);return;}surface.wall(vent,loop,map,.038,m.darkMetal,.96);surface.loop(vent,loop,map,.002,m.seal);
    const q0=Math.min(...loop.map(v=>v[0])),q1=Math.max(...loop.map(v=>v[0])),t0=Math.min(...loop.map(v=>v[1])),t1=Math.max(...loop.map(v=>v[1])),count=kind==='fender'?1:c.hood==='louver'?8:5;
    for(let i=0;i<count;i++){const t=count===1?(t0+t1)/2:t0+(i+.5)*(t1-t0)/count,depth=kind==='fender'?(t1-t0)*.55:Math.min(.026,(t1-t0)/count*.7);const blade=grid(vent,low?8:16,3,(u,v)=>{const pos=map(q0+(q1-q0)*(.04+u*.92),t+(v-.5)*depth,-.004);pos[1]+=(1-v)*.01;return pos;},m.paint);blade.userData.fenderLouver=kind==='fender';}
   });

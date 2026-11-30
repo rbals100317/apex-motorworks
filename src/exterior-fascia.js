@@ -48,7 +48,7 @@ export function buildFascias(ctx,body){
    const d=ducts[n],vent=p.assembly(g,`${id}-duct-${n}`,d.name),depth=front?.105:.075;
    s.wall(vent,d.outline,map,depth,m.darkMetal,.88);s.loop(vent,d.outline,(q,t)=>map(q,t,-.001),.0035,m.trim);
    if(front&&shape.spare&&n===3){for(let q=-.32;q<=.33;q+=.105)k.pipe(vent,[map(q,.68,.04),map(q,.79,.03),map(q,.86,.04)],.008,m.chrome,10);}
-   else s.honeycomb(vent,d.outline,map,{xStep:low?.09:.059,yStep:low?.13:.085,depth:depth*.53,r:low?.0021:.0017,material:m.darkMetal});
+   else s.grille(vent,d.outline,map,c.grilleStyle,{xStep:low?.09:.059,yStep:low?.13:.085,depth:depth*.53,r:low?.0021:.0017,material:m.darkMetal});
    // The duct remains open behind its grille and can be inspected separately.
    if(n===0){const lip=d.outline.filter((_,i)=>i%3===0);for(let i=0;i<lip.length;i+=2)p.fastener(vent,map(...lip[i],.014),front?'z':'-z',.004);}
   }

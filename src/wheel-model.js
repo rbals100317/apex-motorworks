@@ -25,21 +25,26 @@ export function buildWheels(ctx){
   const wheel=p.assembly(spin,'rim-'+id,label+' 단조 림 · 허브 · 체결부'),x=side*tw*.455;
   p.lathe(wheel,[[rim*.91,-tw*.43],[rim*.96,-tw*.43],[rim*.985,-tw*.465],[rim*.985,-tw*.43],[rim*.95,-tw*.4],[rim*.91,-tw*.3],[rim*.89,-tw*.19],[rim*.89,tw*.19],[rim*.92,tw*.36],[rim*.965,tw*.43],[rim*.985,tw*.465],[rim*.985,tw*.435],[rim*.95,tw*.42],[rim*.9,tw*.35],[rim*.86,tw*.19],[rim*.86,-tw*.19],[rim*.88,-tw*.3],[rim*.91,-tw*.43]],m.wheel,[0,0,0],'x',low?40:80);
   for(const s of [-1,1])k.ring(wheel,rim*.98,.0035,m.chrome,s*tw*.46,0,0,'x');
-  const counts={five:5,split:5,mesh:10,disc:0,turbine:10,deepdish:6},n=counts[c.wheelStyle];
-  for(let j=0;j<n;j++)for(const split of ['split','mesh'].includes(c.wheelStyle)?[-1,1]:[0]){
-   const r0=.035,r1=rim*.88,spread=split*.045,wide=c.wheelStyle==='five'?.019:c.wheelStyle==='turbine'?.021:.009,curve=c.wheelStyle==='turbine'?.036:0;
+  const counts={five:5,split:5,mesh:10,disc:0,turbine:12,deepdish:6,yspoke:5,rally:0},n=counts[c.wheelStyle];
+  for(let j=0;j<n;j++)for(const split of ['split','mesh','yspoke'].includes(c.wheelStyle)?[-1,1]:[0]){
+   const r0=c.wheelStyle==='yspoke'?rim*.42:.035,r1=rim*.88,spread=split*(c.wheelStyle==='yspoke'?.065:.045),wide=c.wheelStyle==='five'?.019:c.wheelStyle==='turbine'?.021:.009,curve=c.wheelStyle==='turbine'?.036:0;
    const outline=[[-wide*.75,r0],[-wide, rim*.43],[spread-wide+curve,r1-.012],[spread+wide+curve,r1],[spread+wide*.8,r1+.007],[wide,rim*.43],[wide*.8,r0]];
    const spoke=p.extrusion(wheel,outline,.013,m.wheel,[0,0,0],.003);
    const attr=spoke.geometry.attributes.position;for(let i=0;i<attr.count;i++){const u=Math.max(0,Math.min(1,(attr.getY(i)-r0)/(r1-r0)));attr.setZ(i,attr.getZ(i)-(c.wheelStyle==='deepdish'?.064:.033)*(1-u)**1.5);}spoke.geometry.computeVertexNormals();
    spoke.position.x=x;spoke.rotation.set(j*Math.PI*2/n,side*Math.PI/2,0,'XYZ');
   }
-  if(c.wheelStyle==='disc'){
-   const holes=[];for(let j=0;j<10;j++){const a=j*Math.PI/5;holes.push([Math.cos(a)*rim*.7,Math.sin(a)*rim*.7,.014]);}
+  if(c.wheelStyle==='yspoke')for(let j=0;j<5;j++){const stem=p.extrusion(wheel,[[-.017,.03],[-.021,rim*.43],[.021,rim*.43],[.017,.03]],.022,m.wheel,[x-side*.02,0,0],.004);stem.rotation.set(j*Math.PI*2/5,side*Math.PI/2,0,'XYZ');}
+  if(['disc','rally'].includes(c.wheelStyle)){
+   const holes=[],count=c.wheelStyle==='rally'?8:10;for(let j=0;j<count;j++){const a=j*Math.PI*2/count;holes.push([Math.cos(a)*rim*.68,Math.sin(a)*rim*.68,c.wheelStyle==='rally'?rim*.135:.014]);}
    p.annulus(wheel,rim*.88,.046,.012,m.wheel,[x,0,0],'x',holes);
   }
   p.lathe(wheel,[[.018,-.035],[.052,-.035],[.062,-.022],[.059,.005],[.025,.012],[.018,.012],[.018,-.035]],m.wheel,[x-side*.015,0,0],'x');
   k.cyl(wheel,.024,.006,m.darkMetal,x+side*.012,0,0,'x',low?20:40);p.stamp(wheel,'A',[x+side*.017,0,0],.025,m.chrome,side>0?'x':'-x');
-  for(let j=0;j<5;j++){const a=j*Math.PI*2/5;p.fastener(wheel,[x+side*.007,Math.cos(a)*.043,Math.sin(a)*.043],side>0?'x':'-x',.007);}
+  const hardware=c.wheelHardware==='centerlock'?p.assembly(wheel,'wheel-hardware-'+id,label+' '+(c.wheelHardware==='centerlock'?'센터록 · 잠금 너트 · 세이프티 핀':'5 러그 · 볼트 시트 · 체결부')):wheel;
+  if(c.wheelHardware==='centerlock'){
+   p.annulus(hardware,.04,.018,.006,m.chrome,[x+side*.018,0,0],'x');k.cyl(hardware,.033,.019,m.darkMetal,x+side*.029,0,0,'x',6);p.annulus(hardware,.02,.012,.003,m.chrome,[x+side*.04,0,0],'x');
+   k.pipe(hardware,[[x+side*.043,-.023,0],[x+side*.046,-.018,.018],[x+side*.046,.018,.018],[x+side*.043,.023,0]],.0022,m.caliper,20);k.rod(hardware,[x+side*.043,-.023,0],[x+side*.043,.023,0],.0018,m.chrome);
+  }else for(let j=0;j<5;j++){const a=j*Math.PI*2/5;p.fastener(hardware,[x+side*.007,Math.cos(a)*.043,Math.sin(a)*.043],side>0?'x':'-x',.007);}
   const valveA=.45,valve=[x,Math.cos(valveA)*rim*.82,Math.sin(valveA)*rim*.82];p.sleeve(wheel,valve,[x+side*.019,valve[1],valve[2]],.004,m.rubber,.001);k.cyl(wheel,.0045,.009,m.chrome,x+side*.023,valve[1],valve[2],'x',6);
   const rotor=p.assembly(spin,'rotor-'+id,label+' 브레이크 디스크 · 통풍로'),rotorX=side*tw*.15;
   buildRotor(rotor,k,p,m,c,low,discR,rotorX);
