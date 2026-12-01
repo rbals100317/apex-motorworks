@@ -1,3 +1,4 @@
+import {buildEngineEquipment} from './performance-parts.js';
 import {buildOilFilter} from './oil-filter-model.js';
 import {serviceRoute} from './service-routing.js';
 import * as THREE from 'three';
@@ -43,6 +44,7 @@ export function buildServiceSystems(ctx,engine){
  for(let i=0;i<column.length-1;i++)k.rod(rack,column[i],column[i+1],.012,m.darkMetal);for(const pos of column.slice(0,2))p.joint(rack,pos,.021,'z');
  }
  if(c.powertrain==='ev'||ctx.scope&&ctx.scope!=='engine')return;
+ buildEngineEquipment(ctx,engine);
  const {bottom,top,length:len,width:ew,core}=engine,driveSign=-l.mechanical.gearbox.dir;
  const accessories=p.assembly(core,'engine-accessories','발전기 · 스타터 · 필터 · 보조 배관');
  const sensors=p.assembly(accessories,'engine-sensors','압력·온도 센서 · 방수 커넥터 · 하네스 분기');

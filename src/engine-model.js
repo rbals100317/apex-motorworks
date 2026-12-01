@@ -1,3 +1,4 @@
+import {buildPlenum,buildAirFilter} from './performance-parts.js';
 import {buildTurboDetail} from './turbo-detail.js';
 import {buildInjectors} from './injector-detail.js';
 import {buildThrottle} from './throttle-detail.js';
@@ -84,15 +85,15 @@ export function buildEngine(ctx){
  buildTimingDrive(ctx,core,{crankY:bottom-.015,len,ez,cams:timingCams,sign:timingSign});
  const intake=p.assembly(core,'intake','흡기 · 스로틀 · 과급 배관');
  const plenumW=inline?.15:.18;
- castHousing(k,intake,m.carbon,[[-.029,plenumW*.72,len*.71,.035],[-.019,plenumW*.96,len*.78,.045],[.002,plenumW,len*.81,.048],[.023,plenumW*.9,len*.78,.043],[.032,plenumW*.68,len*.68,.035]],[0,top+.03,ez],low);
- for(const z of [-len*.3,len*.3])k.box(intake,.185,.012,.013,m.cast,0,top+.054,ez+z,.003);
+ if(c.aspiration!=='super')buildPlenum(ctx,intake,{width:plenumW,length:len,top,z:ez});
  buildThrottle(ctx,intake,{position:[0,top+.027,ez+len*.40],length:len*.17});
  if(c.aspiration==='super'){
   p.extrusion(intake,[[-.115,-.025],[-.1,.03],[-.06,.047],[.06,.047],[.1,.03],[.115,-.025]],len*.72,m.cast,[0,top+.025,ez],.01);
   for(let i=0;i<8;i++)k.box(intake,.18,.008,.009,m.chrome,0,top+.079,ez-len*.31+i*len*.62/7,.002);
  }else if(c.aspiration==='na'){
   p.hose(intake,[[0,top+.027,ez+len*.57],[.18,top+.035,ez+len*.52],[.31,top-.035,ez+len*.25]],.033,m.hose);
-  k.box(intake,.16,.09,.2,m.dark,.31,top-.045,ez+len*.12,.025);
+  // The outlet sleeve ends exactly at the existing intake hose endpoint.
+  buildAirFilter(ctx,intake,[.31,top-.045,ez+len*.25-.13]);
  }else{
   for(const [i,{s,x,y,z}] of packaging.turbos.entries()){
    const turbo=p.assembly(core,'turbo-'+i,`터보차저 ${i+1} · 임펠러 · 배기 하우징`);turbo.position.set(x,y,z);turbo.rotation.y=s*Math.PI/2;

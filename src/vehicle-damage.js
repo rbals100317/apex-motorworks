@@ -29,10 +29,11 @@ export function registerImpact(s,c,normal,hardness=1){
 }
 export function resolveTrackBarrier(s,c,track){
  if(['skidpad','crashlab'].includes(track.type))return;
- const n=track.nearest(s.x,s.z),limit=track.halfWidth+3.5-c.width*.48;
+ const n=track.nearest(s.x,s.z),relative=s.yaw-n.yaw,extent=Math.abs(Math.cos(relative))*c.width*.5+Math.abs(Math.sin(relative))*c.length*.5,limit=track.halfWidth+(track.type==='dragstrip'?3.18:3.5)-extent;
+ // Prevent the nose/tail clipping through a wall while sideways, even at rest.
+ if(track.type==='dragstrip'&&(s.z<track.bounds.minZ||s.z>track.bounds.maxZ))return;
  if(n.distance<=limit)return;
  const dx=(s.x-n.x)/Math.max(.001,n.distance),dz=(s.z-n.z)/Math.max(.001,n.distance);
- if(s.vx*dx+s.vz*dz<=0)return;
  registerImpact(s,c,{x:-dx,z:-dz});s.x=n.x+dx*limit;s.z=n.z+dz*limit;
 }
 export function buildCrashCourse(group,preset='mixed'){

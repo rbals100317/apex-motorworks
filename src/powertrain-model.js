@@ -1,3 +1,4 @@
+import {buildCoolantTank,buildTransmissionCooler} from './performance-parts.js';
 import {serviceRoute,recordRoute} from './service-routing.js';
 import {buildElectrical} from './electrical-model.js';
 import * as THREE from 'three';
@@ -35,8 +36,7 @@ export function buildAncillaries(ctx,engine){
  }
  const plumbing=p.assembly(cooling,'coolant-circuit','냉각 호스 · 보조 탱크');
  if(c.powertrain!=='ev')for(const s of [-1,1]){const start=[s*engine.width*.49,bottom+.17,ez],end=[s*(radW/2+.052),radY+s*.075,radZ],points=serviceRoute(l,start,end,s,0);p.hose(plumbing,points,.016,m.hose);p.flange(plumbing,start,[s,0,0],.025);p.sleeve(plumbing,[s*(radW/2),end[1],radZ],end,.019,m.cast,.014);recordRoute(plumbing,'coolant',points,.016);}
- k.box(plumbing,.105,.15,.12,m.reservoir,W*.48,radY+.04,radZ-.1,.025);k.box(plumbing,.107,.005,.122,m.chrome,W*.48,radY+.015,radZ-.1,.002);p.lathe(plumbing,[[.022,0],[.03,.008],[.03,.019],[.024,.023],[0,.023]],m.dark,[W*.48,radY+.115,radZ-.1]);
- for(let i=0;i<4;i++)k.box(plumbing,.025,.002,.002,m.darkMetal,W*.48+.055,radY+.01+i*.02,radZ-.08,.001);
+ buildCoolantTank(ctx,plumbing,{x:W*.48,y:Math.min(radY+.04,l.deckY(W*.48,radZ-.1)-.12),z:radZ-.1});
  if(c.intercooler&&c.aspiration!=='na'&&c.powertrain!=='ev'){
   const ic=p.assembly(cooling,'intercooler','인터쿨러 · 엔드 탱크'),y=floor+.13,icZ=l.mechanical.radiator.intercoolerZ;
   k.box(ic,radW*.72,.105,.065,m.darkMetal,0,y,icZ,.01);
@@ -58,6 +58,7 @@ export function buildAncillaries(ctx,engine){
  }
  if(ctx.scope&&ctx.scope!=='transmission')return;
  const transmission=part('transmission','Gearbox, final drive and CV joints');
+ buildTransmissionCooler(ctx,transmission);
  if(c.powertrain!=='ev'){
   const {z:tz,y:ty,dir}=l.mechanical.gearbox,gear=p.assembly(transmission,'gearbox','변속기 · 벨 하우징 · 오일 팬');gear.position.set(0,ty,tz);if(dir<0)gear.rotation.y=Math.PI;
   p.lathe(gear,[[.133,-.1],[.14,-.085],[.14,-.062],[.129,-.052],[.09,.06],[.069,.083],[.05,.083],[.069,.04],[.114,-.06],[.119,-.1],[.133,-.1]],m.cast,[0,0,0],'z');

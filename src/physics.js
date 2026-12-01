@@ -16,13 +16,13 @@ export function calculate(input){
  const hp=engineHp+electricHp;
  const engineMass=combustion?65+cylinders*10+c.displacement*13+(c.aspiration==='na'?0:34):0;
  const batteryMass=electric?c.battery*({nmc:5.4,lfp:6.6,solid:3.8}[c.batteryChemistry])+c.motorCount*({pmsm:18,induction:24,axial:13}[c.motorType]):0;
- const mass=420+240*density*frame*bodyScale+190*({steel:1,aluminum:.67,carbon:.4,fiberglass:.62,kevlar:.44,magnesium:.53}[c.panelMaterial])*bodyScale+engineMass+batteryMass+c.radiator*7+(c.drive==='AWD'?65:0)+(c.wing==='none'?0:9)+c.rimSize*2+(c.suspension==='active'?35:0)+({single:0,dual:5,triple:12}[c.radiatorCore])+(combustion&&c.oilCooler?7:0)+4*({alloy:3,forged:0,magnesium:-1.8,carbon:-3.5}[c.wheelMaterial])+(getBodyProfile(c.body).mass||0);
+ const mass=420+240*density*frame*bodyScale+190*({steel:1,aluminum:.67,carbon:.4,fiberglass:.62,kevlar:.44,magnesium:.53}[c.panelMaterial])*bodyScale+engineMass+batteryMass+c.radiator*7+(c.drive==='AWD'?65:0)+(c.wing==='none'?0:9)+c.rimSize*2+(c.suspension==='active'?35:0)+({single:0,dual:5,triple:12}[c.radiatorCore])+(combustion&&c.oilCooler?7:0)+4*({alloy:3,forged:0,magnesium:-1.8,carbon:-3.5}[c.wheelMaterial])+(getBodyProfile(c.body).mass||0)+(combustion?((c.catchCan?1.2:0)+(c.fuelSystem==='regulated'?.8:0)+(c.aspiration==='super'?0:c.intakePlenum==='carbon'?-.7:c.intakePlenum==='billet'?.6:0)+(c.transCooler?3.1:0)):0)+(c.brakeDucts?.9:0)+(c.strutBrace==='none'||c.body==='formula'?0:c.strutBrace==='triangulated'?3.2:1.8)+(c.coolantTank==='alloy'&&c.body!=='formula'?.5:0);
  const frontWeight=combustion?({front:.57,mid:.43,rear:.36}[c.enginePosition]):.49;
  const area=c.width*(.76+c.roofHeight)*.83;
  const wingFactor={none:0,street:.35,gt:.8,formula:1.2,swan:1,longtail:.95}[c.wing];
  const cl=.03+wingFactor*(.35+c.wingAngle*.024)*(c.wingWidth/150)+c.splitter*.009+c.canards*.045+c.diffuser*.09+(c.flatFloor?.15:0)+(c.spoiler==='none'?0:.08)+(c.sideSkirt==='venturi'?.16:c.sideSkirt==='blade'?.04:0)+(c.body==='formula'?.3:c.body==='prototype'?.25:0);
  const cd=getBodyProfile(c.body).cd+wingFactor*(.02+c.wingAngle*.0018)+c.canards*.005+c.duct*.00045+(c.flatFloor?-.018:0)+(c.rideHeight-12)*.0015+(c.hood==='scoop'?.014:0);
- const tireGrip={comfort:.88,sport:1.04,semi:1.18,slick:1.32,wet:1.02,offroad:.9,intermediate:1.1}[c.tire];
+ const tireGrip={comfort:.88,sport:1.04,semi:1.18,slick:1.32,wet:1.02,offroad:.9,intermediate:1.1,drag:1.38,endurance:1.24}[c.tire];
  const balance=1-Math.abs(c.spring-75)*.0012-Math.abs(c.camber+1.8)*.022+({double:.03,macpherson:-.03,multilink:.02,active:.065,pushrod:.05}[c.suspension]);
  const grip=tireGrip*(.85+c.tireWidth/1900)*balance*(1-Math.abs(c.tirePressure-2.3)*.13);
  const torque=engineHp*7127/(c.redline*.7)+(electric?c.motorPower*2.6:0);
@@ -38,7 +38,7 @@ export function calculate(input){
  const cost=9000+mass*({steel:4,aluminum:12,carbon:40,titanium:65,magnesium:30,chromoly:10,kevlar:38}[c.material])+engineHp*80+electricHp*({pmsm:30,induction:24,axial:47}[c.motorType])+c.battery*(electric?({nmc:160,lfp:115,solid:310}[c.batteryChemistry]):0)+wingFactor*4200+(c.brakeMaterial==='steel'?600:8000);
  const warnings=[];
  if(cooling<heatLoad*.75)warnings.push('냉각 용량 부족 · 연속 주행 시 출력 제한');
- if(c.tire==='slick'&&c.weather==='wet')warnings.push('빗길 슬릭 타이어 · 접지력 크게 감소');
+ if(['slick','endurance','drag'].includes(c.tire)&&c.weather==='wet')warnings.push('빗길 슬릭 타이어 · 접지력 크게 감소');
  if(c.rideHeight<9)warnings.push('낮은 지상고 · 노면 이탈 시 불안정');
  if(!c.tcs&&hp/mass>.45)warnings.push('TCS OFF · 가속 페달을 부드럽게 조작');
  if(c.wheelbase>c.length-1)warnings.push('긴 휠베이스 · 오버행 여유가 적음');
@@ -50,7 +50,7 @@ export function enginePowerAtRpm(c,p,rpm){
  const rise=n/peak*(.84+.16*Math.sin(Math.min(1,n/peak)*Math.PI/2));
  return p.engineHp*(n<=peak?rise:clamp(1-((n-peak)*1.9)**2,.35,1));
 }
-export function tireCondition(c,temp,wear=0){const optimum={comfort:45,sport:65,semi:85,slick:95,wet:55,offroad:50,intermediate:65}[c.tire]||65;const cold=Math.max(0,optimum-temp)/optimum,hot=Math.max(0,temp-optimum-25)/85;return clamp(1-cold*.16-hot*.24-clamp(wear,0,1)*.3,.46,1);}
+export function tireCondition(c,temp,wear=0){const optimum={comfort:45,sport:65,semi:85,slick:95,wet:55,offroad:50,intermediate:65,drag:65,endurance:90}[c.tire]||65;const cold=Math.max(0,optimum-temp)/optimum,hot=Math.max(0,temp-optimum-25)/85;return clamp(1-cold*.16-hot*.24-clamp(wear,0,1)*.3,.46,1);}
 export function brakeEfficiency(c,temp){const fadeAt={steel:600,ceramic:800,carbon:900}[c.brakeMaterial]||600;return clamp(1-Math.max(0,temp-fadeAt)*.0008,.42,1);}
 export function createState(){return {x:0,z:0,yaw:0,vx:0,vz:0,speed:0,yawRate:0,steer:0,rpm:900,gear:1,temp:78,battery:100,damage:0,slip:0,distance:0,throttle:0,braking:0,tcsActive:false,absActive:false,escActive:false,elapsed:0,zeroStart:null,zeroTime:null,topSpeed:0,brakeStart:null,brakeDistance:null,shiftTimer:0,tireTemp:32,tireWear:0,gripFactor:1,brakeFade:1,brakeTemp:35,thermalStage:'normal',thermalStress:0,fireTimer:0,exploded:false,explosionAge:0,gLong:0,gLat:0,driftScore:0,downforce:0,frontLoad:0,rearLoad:0,frontGripUse:0,rearGripUse:0,heatRate:0,impactCount:0,impactSeverity:0,detachedParts:0,aeroDamage:{front:0,rear:0,drag:0},damageZones:{front:0,rear:0,left:0,right:0}};}
 export function stepVehicle(s,input,c,p,dt,surface='road'){
@@ -66,7 +66,7 @@ function integrateVehicle(s,input,c,p,dt,surface){
  s.steer+=(targetSteer-s.steer)*(1-Math.exp(-dt*(5+c.damper*.25)));
  s.gripFactor=tireCondition(c,s.tireTemp,s.tireWear);s.brakeFade=brakeEfficiency(c,s.brakeTemp);
  const roadFactor=surfaceGrip(surface,wet)*(surface==='grass'&&c.tire==='offroad'?1.75:1);
- const mu=p.grip*s.gripFactor*roadFactor*(wet?({slick:.39,semi:.65,wet:.95,offroad:.77,sport:.75,comfort:.78,intermediate:.88}[c.tire]):1);
+ const mu=p.grip*s.gripFactor*roadFactor*(wet?({slick:.39,semi:.65,wet:.95,offroad:.77,sport:.75,comfort:.78,intermediate:.88,drag:.42,endurance:.44}[c.tire]):1);
  const loads=axleLoads(c,p,absV,s.gLong,s.steer,braking,s.aeroDamage),frontLimit=mu*loads.frontGrip,rearLimit=mu*loads.rearGrip;
  s.downforce=loads.downforce/9.81;s.frontLoad=loads.front/9.81;s.rearLoad=loads.rear/9.81;s.aeroOpen=loads.open;
  s.gear=clamp(s.gear,1,c.gears);s.shiftTimer=Math.max(0,s.shiftTimer-dt);
@@ -91,9 +91,10 @@ function integrateVehicle(s,input,c,p,dt,surface){
  const fxFront=drive*split-brakeSign*(brakeFront+regen*split),fxRear=drive*(1-split)-brakeSign*(brakeRear+regen*(1-split));
  const a=c.wheelbase*(1-p.frontWeight),b=c.wheelbase*p.frontWeight;
  const alphaFront=s.steer-Math.atan2(lateral+a*s.yawRate,Math.max(2,absV)),alphaRear=-Math.atan2(lateral-b*s.yawRate,Math.max(2,absV));
- const frontLat=frontLimit*Math.tanh(alphaFront*loads.front*10/Math.max(1,frontLimit));
+ const lateralGrip=c.tire==='drag'?.72:1;
+ const frontLat=frontLimit*lateralGrip*Math.tanh(alphaFront*loads.front*10/Math.max(1,frontLimit));
  const rearScale=input.handbrake?.30:!c.tcs?clamp(1-wheelspin*.08,.65,1):1;
- const rearLat=rearLimit*rearScale*Math.tanh(alphaRear*loads.rear*11/Math.max(1,rearLimit));
+ const rearLat=rearLimit*rearScale*lateralGrip*Math.tanh(alphaRear*loads.rear*11/Math.max(1,rearLimit));
  const front=tireForce(fxFront,frontLat,frontLimit),rear=tireForce(fxRear,rearLat,rearLimit*(input.handbrake?.72:1));
  s.frontGripUse=front.use;s.rearGripUse=rear.use;
  const cosine=Math.cos(s.steer),sine=Math.sin(s.steer);
@@ -119,8 +120,8 @@ function integrateVehicle(s,input,c,p,dt,surface){
  const bodySlip=Math.abs(Math.atan2(lateral,Math.max(4,absV)));
  s.slip=clamp(Math.max(0,bodySlip-.035)*3+Math.max(0,Math.abs(alphaRear)-.10)*2+wheelspin*(c.tcs?.015:.20)+(input.handbrake&&absV>5?.35:0),0,1);
  s.tireTemp=clamp(s.tireTemp+(s.slip*absV*.10+absV*.013+Math.abs(ay)*.12-(s.tireTemp-28)*.018)*dt,25,220);
- s.tireWear=clamp(s.tireWear+absV*dt*(1+s.slip*12+Math.max(0,s.tireTemp-110)*.04)/(c.tire==='slick'?70000:c.tire==='semi'?100000:180000),0,1);
- s.brakeTemp=clamp(s.brakeTemp+(braking*absV*3.2-(s.brakeTemp-30)*(.025+absV*.001))*dt,28,1100);
+ s.tireWear=clamp(s.tireWear+absV*dt*(1+s.slip*12+Math.max(0,s.tireTemp-110)*.04)/(c.tire==='slick'?70000:c.tire==='semi'?100000:c.tire==='drag'?60000:c.tire==='endurance'?155000:180000),0,1);
+ s.brakeTemp=clamp(s.brakeTemp+(braking*absV*3.2-(s.brakeTemp-30)*(.025+absV*.001*(c.brakeDucts?1.7:1)))*dt,28,1100);
  if(s.slip>.28&&absV>6)s.driftScore+=s.slip*absV*dt;
  const deliveredPower=Math.max(0,drive*v),load=p.hp>0?clamp(deliveredPower/(p.hp*745.7*.86),0,1):0;
  updatePowertrainTemperature(s,c,p,dt,absV,load);updateThermalFailure(s,dt);updateExhaust(s,c,dt);

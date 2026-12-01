@@ -10,7 +10,7 @@ const get=(car,id)=>{let found;car.traverse(o=>{if(o.userData.detail?.id===id)fo
 const ray=(object,origin,direction)=>new THREE.Raycaster(new THREE.Vector3(...origin),new THREE.Vector3(...direction)).intersectObject(object,true);
 
 test('radiator brackets, filler neck and core fit below the bonnet across every body and base',()=>{
- const cases=[...BASE_BUILDS.map(b=>[b.id,b.config]),...Object.keys(BODY_PROFILES).filter(b=>b!=='formula').map(body=>[body,{body,radiator:4,radiatorCore:'triple'}]),['low wedge',{body:'wedge',rideHeight:6,roofHeight:.35,radiator:4,length:3.8,width:1.7}]];
+ const cases=[...BASE_BUILDS.filter(b=>b.config.body!=='formula').map(b=>[b.id,b.config]),...Object.keys(BODY_PROFILES).filter(b=>b!=='formula').map(body=>[body,{body,radiator:4,radiatorCore:'triple'}]),['low wedge',{body:'wedge',rideHeight:6,roofHeight:.35,radiator:4,length:3.8,width:1.7}]];
  for(const [name,c]of cases){const car=makeCar(config(c),true),l=car.userData.layout,rad=get(car,'radiator'),p=new THREE.Vector3();car.updateMatrixWorld(true);rad.traverse(o=>{if(!o.isMesh)return;const pos=o.geometry.attributes.position;for(let i=0;i<pos.count;i++){p.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);assert(p.y<l.deckY(p.x,p.z)-.018,name+' bonnet clearance');assert(p.y>l.floor+.012,name+' floor clearance');}});disposeCar(car);}
 });
 

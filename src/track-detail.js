@@ -22,7 +22,10 @@ export function addTrackDetail(group,route,def,low){
  const palette={steel:0x798589,dark:0x26353d,white:0xdce1dc,red:0xad433c,blue:0x527e99,concrete:0xb6bab5,glass:0x526d79,seat:0x426b80,gravel:0xb9ae93};
  const materials=Object.fromEntries(Object.entries(palette).map(([k,color])=>[k,new THREE.MeshStandardMaterial({color,roughness:k==='steel'?.48:.85})]));
  const add=(p,offset,height,w,h,d,mat='steel',angle=0)=>{
-  const x=p.x+p.nx*offset,z=p.z+p.nz*offset,key=Math.floor(x/280)+','+Math.floor(z/280)+':'+mat;
+  const x=p.x+p.nx*offset,z=p.z+p.nz*offset;
+  // Keep stands, shelters and gravel clear of any neighbouring track section.
+  if(Math.abs(offset)>def.width/2+5){const yaw=p.yaw+angle;for(const [dx,dz]of [[0,0],[-w/2,-d/2],[w/2,-d/2],[-w/2,d/2],[w/2,d/2]]){const px=x+Math.cos(yaw)*dx+Math.sin(yaw)*dz,pz=z-Math.sin(yaw)*dx+Math.cos(yaw)*dz;if(route.nearest(px,pz).distance<def.width/2+1.2)return;}}
+  const key=Math.floor(x/280)+','+Math.floor(z/280)+':'+mat;
   if(!bins.has(key))bins.set(key,{material:materials[mat],geometries:[]});
   q.setFromAxisAngle(up,p.yaw+angle);matrix.compose(new THREE.Vector3(x,p.y+height,z),q,new THREE.Vector3(w,h,d));bins.get(key).geometries.push(unit.clone().applyMatrix4(matrix));
  };
@@ -36,7 +39,7 @@ export function addTrackDetail(group,route,def,low){
  // Pit apron, open garage bays, pit wall and starting grid.
  add(sp,-half-8,-.035,9,.06,105,'concrete');add(sp,-half-3.8,.55,.45,1.1,82,'concrete');
  for(let i=0;i<10;i++){
-  const p=route.at((route.length-72+i*6.3)%route.length);
+  const dz=-72+i*6.3,p={...sp,x:sp.x+Math.sin(sp.yaw)*dz,z:sp.z+Math.cos(sp.yaw)*dz};
   add(p,-half-10.85,1.55,.12,2.9,4.5,'dark');add(p,-half-10.72,3.05,.15,.18,4.7,'blue');
  }
  for(let i=0;i<20;i++){const p=route.at(route.length-8-i*7),side=i%2?1:-1;add(p,side*half*.45,.025,2.4,.02,.14,'white');for(const edge of [-1,1])add(p,side*half*.45+edge*1.2,.025,.12,.02,1.8,'white');}
@@ -48,6 +51,10 @@ export function addTrackDetail(group,route,def,low){
  for(let d=100;d<route.length;d+=30){const a=route.at(d),b=route.at(d+24),turn=Math.abs(Math.atan2(Math.sin(b.yaw-a.yaw),Math.cos(b.yaw-a.yaw)));if(turn>.16&&d-last>260){corners.push(d);last=d;}}
  const digits={0:[0,1,2,3,4,5],1:[1,2],5:[0,5,6,2,3]};
  for(const d of corners.slice(0,low?24:70))for(const distance of [150,100,50]){const p=route.at(d-distance);add(p,half+2.5,1.15,1.55,1.1,.12,'white');add(p,half+2.5,.55,.1,1.1,.1);const text=String(distance);for(let i=0;i<text.length;i++)for(const seg of digits[Number(text[i])]){const horizontal=[0,3,6].includes(seg),x=seg===1||seg===2?.12:seg===4||seg===5?-.12:0,y=seg===0?.34:seg===3?-.34:seg===6?0:seg===1||seg===5?.17:-.17;const shifted={...p,x:p.x+Math.sin(p.yaw)*.075,z:p.z+Math.cos(p.yaw)*.075};add(shifted,half+2.5+(i-1)*.40+x,1.15+y,horizontal?.25:.055,horizontal?.055:.29,.02,'dark');}}
+ // Surface drainage grates, fence mesh rails and subtle braking rubber.
+ for(let d=20;d<route.length;d+=low?100:50){const p=route.at(d);for(const side of [-1,1]){add(p,side*(half+1.1),.014,.46,.028,.85,'dark');if(!low)for(let i=-2;i<=2;i++){const q={...p,x:p.x+Math.sin(p.yaw)*i*.14,z:p.z+Math.cos(p.yaw)*i*.14};add(q,side*(half+1.1),.032,.42,.012,.025,'steel');}}}
+ if(!low)for(let d=8;d<route.length;d+=16){const p=route.at(d);for(const side of [-1,1])for(const h of [1.1,2.4])add(p,side*(half+3.65),h,.025,.025,16,'steel');}
+ for(const d of corners.slice(0,low?24:70))for(let j=0;j<6;j++){const p=route.at(d-20+j*3.2);for(const side of [-1,1])add(p,side*.72,.006,.21,.008,2.6,'dark');}
  // Kerb-side gravel beds stay outside the existing racing surface.
  if(def.theme!=='forest')for(const d of corners.slice(0,8)){const p=route.at(d+25);add(p,half+14,-.055,18,.06,28,'gravel');}
  for(const {material,geometries}of bins.values()){const geo=mergeGeometries(geometries);geometries.forEach(g=>g.dispose());geo.computeBoundingSphere();const mesh=new THREE.Mesh(geo,material);mesh.name='Batched circuit furniture';mesh.castShadow=!low;mesh.receiveShadow=true;group.add(mesh);}unit.dispose();

@@ -1,3 +1,4 @@
+import {buildTowerBrace} from './performance-parts.js';
 import {mechanicalFloorY} from './mechanical-layout.js';
 import * as THREE from 'three';
 import {buildFormulaFrame} from './formula-model.js';
@@ -5,6 +6,7 @@ import {precisionKit} from './precision-kit.js';
 export function buildChassis(ctx){
  if(ctx.c.body==='formula')return buildFormulaFrame(ctx);
  const {c,l,k,m,part,low}=ctx,{W,L,wb,R,floor,belt,frontBase,rearBase,engineZ}=l,p=precisionKit(k,m,low),root=part('chassis','Structural chassis'),y=floor+.08,rail=W*.66,carbon=['carbonTub','raceTub'].includes(c.chassis),mat=carbon?m.carbon:m.frame;
+ buildTowerBrace(ctx,root);
  const cockpit=p.assembly(root,'chassis-floor','성형 바닥판 · 크로스멤버 · 터널');
  const mono=['monocoque','carbonTub','raceTub','honeycomb','extruded','skateboard'].includes(c.chassis);
  // Pressed floor with footwells, an integrated transmission tunnel and stiffening beads.

@@ -11,9 +11,11 @@ const config=x=>sanitizeConfig({...DEFAULT,...x});
 
 test('all heritage bases load, simulate finite values, and preserve their geometry on import',()=>{
  const shapes=new Set();
- for(const base of BASE_BUILDS){const c=config(base.config),loaded=sanitizeConfig(JSON.parse(JSON.stringify(c)));assert.deepEqual(loaded,c,base.id);const car=makeCar(c,true);shapes.add(c.body);assert.equal(car.userData.wheels.length,4);assert.equal(car.userData.doors.length,getBodyProfile(c.body).fourDoor?4:2);
+ for(const base of BASE_BUILDS){const c=config(base.config),loaded=sanitizeConfig(JSON.parse(JSON.stringify(c)));assert.deepEqual(loaded,c,base.id);const car=makeCar(c,true);shapes.add([c.body,c.length,c.width,c.wheelbase,c.roofHeight].join(':'));assert.equal(car.userData.wheels.length,4);assert.equal(car.userData.doors.length,c.body==='formula'?0:getBodyProfile(c.body).fourDoor?4:2);
   for(const v of Object.values(calculate(c)))if(typeof v==='number')assert(Number.isFinite(v),base.id);
-  let triangles=0,draws=0;car.traverse(o=>{if(!o.isMesh)return;draws++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;for(const v of o.geometry.attributes.position.array)assert(Number.isFinite(v),base.id);});assert(triangles<300000,base.id+' fallback budget');assert(draws<650,base.id+' inspectable assembly budget');compileCarRender(car);assert(renderStats(car).calls<230,base.id+' compiled draw budget');disposeCar(car);
+  // Separate inspectable items may grow; the actual driving draw-call and
+  // triangle budgets stay unchanged for every old and new base.
+  let triangles=0,draws=0;car.traverse(o=>{if(!o.isMesh)return;draws++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;for(const v of o.geometry.attributes.position.array)assert(Number.isFinite(v),base.id);});assert(triangles<300000,base.id+' fallback budget');assert(draws<750,base.id+' inspectable assembly budget');compileCarRender(car);assert(renderStats(car).calls<230,base.id+' compiled draw budget');disposeCar(car);
  }
  assert.equal(shapes.size,BASE_BUILDS.length);
 });

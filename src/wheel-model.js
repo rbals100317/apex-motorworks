@@ -1,3 +1,4 @@
+import {buildBrakeDuct} from './performance-parts.js';
 import * as THREE from 'three';
 import {precisionKit} from './precision-kit.js';
 import {castHousing} from './manufactured-forms.js';
@@ -9,12 +10,12 @@ export function buildWheels(ctx){
   const pivot=new THREE.Group(),spin=new THREE.Group();g.add(pivot);pivot.add(spin);pivot.rotation.z=-side*c.camber*Math.PI/180;
   const tire=p.assembly(spin,'tire-'+id,label+' 타이어 · 비드 · 트레드'),profile=[[rim*.97,-tw*.45],[rim*1.025,-tw*.48],[R*.77,-tw*.515],[R*.86,-tw*.52],[R*.94,-tw*.465],[R*.978,-tw*.4],[R*.997,-tw*.32]];
   // Circumferential tread channels are recessed into the tyre surface itself.
-  const grooves=c.tire==='slick'?[]:[-.23,-.077,.077,.23];
+  const grooves=['slick','endurance'].includes(c.tire)?[]:c.tire==='drag'?[-.18,.18]:[-.23,-.077,.077,.23];
   for(const f of grooves)profile.push([R,tw*f-.0035],[R-.004,tw*f-.002],[R-.004,tw*f+.002],[R,tw*f+.0035]);
   profile.push([R,tw*.32],[R*.978,tw*.4],[R*.94,tw*.465],[R*.86,tw*.52],[R*.77,tw*.515],[rim*1.025,tw*.48],[rim*.97,tw*.45],[rim*.95,tw*.4],[rim*.95,-tw*.4],[rim*.97,-tw*.45]);
   p.lathe(tire,profile,m.rubber,[0,0,0],'x',low?48:c.quality==='ultra'?112:80);
   for(const s of [-1,1])for(const frac of [.83,.9])k.ring(tire,R*frac,.0013,m.sidewall,s*tw*.514,0,0,'x');
-  if(c.tire!=='slick')for(let i=0;i<(low?32:56);i++){
+  if(!['slick','endurance','drag'].includes(c.tire))for(let i=0;i<(low?32:56);i++){
    const a=i/(low?32:56)*Math.PI*2;
    if(c.tire==='offroad')for(const s of [-1,1]){const block=k.box(tire,tw*.34,.012,.035,m.rubber,s*tw*.22,Math.cos(a)*R,Math.sin(a)*R,.004);block.rotation.x=a;block.rotation.y=s*.18;}
    else for(const s of [-1,1])k.grid(tire,4,1,(u,v)=>{const angle=a+u*.055+(v-.5)*.006,r=R*(.979+.022*Math.min(1,u*2));return[s*tw*(.405-u*.155),Math.cos(angle)*r,Math.sin(angle)*r];},m.tread);
@@ -51,6 +52,7 @@ export function buildWheels(ctx){
   buildRotor(rotor,k,p,m,c,low,discR,rotorX);
   const caliper=p.assembly(pivot,'caliper-'+id,label+' 고정 캘리퍼 · 패드');
   buildCaliper(caliper,k,p,m,c,low,discR,rotorX,side);
+  if(wz>0)buildBrakeDuct(ctx,pivot,{id,side,tw,discR,rotorX});
   const mountY=c.body==='formula'?Math.max(R+.15,belt-.12)+.08:l.suspensionTop(wz),uprightX=wx-side*tw*.43,innerX=side*W*.43,lowerY=Math.max(floor+.055,R-.12),upperY=Math.min(mountY-.08,R+.14),suspension=p.assembly(susp,'suspension-'+id,label+' 서스펜션 · 링크');
   // The bearing carrier connects both wishbones, track rod and drive shaft.
   p.extrusion(suspension,[[-.043,-.12],[-.064,-.065],[-.055,.05],[-.025,.145],[.027,.145],[.056,.052],[.047,-.09],[.027,-.12]],.047,m.cast,[uprightX,R,wz],.009).rotation.y=Math.PI/2;
