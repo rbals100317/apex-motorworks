@@ -7,25 +7,53 @@ import {modelKit} from './model-kit.js';
 import {buildCockpit} from './cockpit-model.js';
 import {buildBody} from './bodywork.js';
 import {buildMechanicals,buildWheels} from './mechanicals.js';
+import {buildEngine,enginePackaging} from './engine-model.js';
+import {buildAncillaries} from './powertrain-model.js';
+import {buildServiceSystems} from './service-systems.js';
+import {buildChassis} from './chassis-model.js';
 import {setRenderBatching} from './render-batches.js';
 import {buildUnderbodyAero} from './aero-underbody.js';
 import {buildFormulaBody,buildFormulaAero,buildFormulaRearFoils} from './formula-model.js';
 const vec=a=>new THREE.Vector3(...a);
-export function makeCar(input,low=false){
+export function makeInspectionCar(input,category){return makeCar({...input,quality:'high'},false,{category});}
+export function makeCar(input,low=false,{category=null}={}){
+ if(category&&!['engine','cooling','electric','transmission','chassis','wheels','suspension','body','interior','aero'].includes(category))throw new Error('Unknown inspection category: '+category);
  const c={...DEFAULT,...input},l=vehicleLayout(c),k=modelKit(low),root=new THREE.Group(),parts=[],wheels=[],doors=[],hoods=[],brakeLights=[],rig={needles:[],pedals:[],pulleys:[]};
  const {m,textures}=createCarMaterials(c,low);
  function part(category,name){const g=new THREE.Group();g.name=name;g.userData.category=category;parts.push(g);root.add(g);return g;}
- const ctx={c,l,k,m,part,root,parts,wheels,doors,hoods,brakeLights,rig,low};
- if(low){m.contactShadow=new THREE.MeshBasicMaterial({color:'#000000',transparent:true,opacity:.025,depthWrite:false,side:THREE.DoubleSide});const shadow=part('shadow','Soft contact shadow');for(let i=0;i<8;i++){const o=k.mesh(shadow,new THREE.CircleGeometry(1,28),m.contactShadow,0,.009+i*.0001,0);o.rotation.x=-Math.PI/2;o.scale.set(l.W*(1.07-i*.025),l.L*(1.02-i*.027),1);o.castShadow=false;}}
- buildMechanicals(ctx);buildWheels(ctx);
- let body;if(c.body==='formula')buildFormulaBody(ctx);else{body=buildBody(ctx);buildCockpit(ctx);}
- const wing=buildAero(ctx,body);
+ const ctx={c,l,k,m,part,root,parts,wheels,doors,hoods,brakeLights,rig,low,scope:category,engine:enginePackaging(c,l)};
+ if(low&&!category){m.contactShadow=new THREE.MeshBasicMaterial({color:'#000000',transparent:true,opacity:.025,depthWrite:false,side:THREE.DoubleSide});const shadow=part('shadow','Soft contact shadow');for(let i=0;i<8;i++){const o=k.mesh(shadow,new THREE.CircleGeometry(1,28),m.contactShadow,0,.009+i*.0001,0);o.rotation.x=-Math.PI/2;o.scale.set(l.W*(1.07-i*.025),l.L*(1.02-i*.027),1);o.castShadow=false;}}
+ let body,wing=null;
+ if(!category){
+  buildMechanicals(ctx);buildWheels(ctx);
+  if(c.body==='formula')buildFormulaBody(ctx);else{body=buildBody(ctx);buildCockpit(ctx);}
+  wing=buildAero(ctx,body);
+ }else{
+  // Build the requested system, not an entire second high-detail vehicle.
+  if(category==='engine'){const engine=buildEngine(ctx);ctx.engine=engine;buildServiceSystems(ctx,engine);}
+  if(['cooling','electric','transmission'].includes(category)){buildAncillaries(ctx,ctx.engine);}
+  if(category==='chassis'){buildChassis(ctx);buildServiceSystems(ctx,null);}
+  if(['suspension','wheels'].includes(category)){if(category==='suspension')buildServiceSystems(ctx,null);buildWheels(ctx);}
+  if(['body','interior'].includes(category)){
+   if(c.body==='formula')buildFormulaBody(ctx);
+   else if(category==='body'){body=buildBody(ctx);buildAero(ctx,body);}else buildCockpit(ctx);
+  }
+  if(category==='aero')wing=buildAero(ctx);
+  // A few builders share mounts/hinges with a neighbouring system. Discard
+  // those dependencies before batching, including their unshared geometry.
+  const removed=parts.filter(g=>g.userData.category!==category);removed.forEach(g=>root.remove(g));
+  const retained=new Set();root.traverse(o=>{if(o.geometry)retained.add(o.geometry);});
+  const disposed=new Set();for(const g of removed)g.traverse(o=>{if(o.geometry&&!retained.has(o.geometry)&&!o.geometry.userData.sharedPrimitive&&!disposed.has(o.geometry)){o.geometry.dispose();disposed.add(o.geometry);}});
+  const belongs=o=>{for(let n=o;n;n=n.parent)if(n===root)return true;return false;};
+  parts.splice(0,parts.length,...parts.filter(belongs));wheels.splice(0,wheels.length,...wheels.filter(w=>belongs(w.pivot)));doors.splice(0,doors.length,...doors.filter(d=>belongs(d.group)));hoods.splice(0,hoods.length,...hoods.filter(belongs));
+  for(const [key,value] of Object.entries(rig)){if(Array.isArray(value))rig[key]=value.filter(belongs);else if(value?.isObject3D&&!belongs(value))delete rig[key];}brakeLights.splice(0,brakeLights.length,...brakeLights.filter(belongs));
+ }
  // Batch rigid details by material, preserving every hinge/pivot as a group.
  k.batch(root);const buildStats=k.finish(root);
  root.traverse(o=>{if(o.isMesh&&!Array.isArray(o.material))o.userData.occluder=[m.paint,m.leather,m.upholstery,m.rubber].includes(o.material);});
  root.traverse(g=>{if(g.userData.detail)g.userData.detailBase=g.position.clone();});
  parts.forEach(g=>{g.userData.base=g.position.clone();g.userData.baseRotation=g.rotation.clone();});
- root.userData={buildStats,parts,wheels,doors,hoods,wing,brakeLights,config:c,layout:l,rig,materials:m,ownedMaterials:Object.values(m),textures,ownedTextures:Object.values(textures).filter(Boolean)};
+ root.userData={inspectionScope:category,buildStats,parts,wheels,doors,hoods,wing,brakeLights,config:c,layout:l,rig,materials:m,ownedMaterials:Object.values(m),textures,ownedTextures:Object.values(textures).filter(Boolean)};
  setCarView(root,{});
  return root;
 }

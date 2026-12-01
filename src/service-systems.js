@@ -6,7 +6,7 @@ import {buildWheelHousings} from './wheel-housings.js';
 export function buildServiceSystems(ctx,engine){
  const {c,l,k,m,low,part}=ctx,p=precisionKit(k,m,low),{W,wb,R,floor,belt,frontBase,rearBase,engineZ:ez}=l;
  const fx=W*.53,fy=Math.min(belt-.14,l.deckY(fx,frontBase+.12)-.13),fz=frontBase+.15;
- if(c.body!=='formula'){
+ if((!ctx.scope||ctx.scope==='chassis')&&c.body!=='formula'){
  const structure=part('chassis','Wheel tubs and compartment fittings');buildWheelHousings(ctx,structure);
  const services=p.assembly(structure,'service-equipment','브레이크 부스터 · 퓨즈 박스 · 보조 배터리');
  const bx=-W*.47,by=Math.min(belt-.16,l.deckY(-W*.47,frontBase+.12)-.16),bz=frontBase+.12;
@@ -30,6 +30,7 @@ export function buildServiceSystems(ctx,engine){
   const end=points[8];k.box(loom,.025,.022,.036,m.dark,...end,.004);k.box(loom,.028,.009,.012,m.coupler,end[0],end[1]+.015,end[2],.002);
  }
  }
+ if(!ctx.scope||ctx.scope==='suspension'){
  const steering=part('suspension','Steering hydraulics and tie rods'),rack=p.assembly(steering,'steering-rack','스티어링 랙 · 타이로드 · 컬럼 조인트'),ry=floor+.17,rz=wb/2-.09;
  p.sleeve(rack,[-.28,ry,rz],[.28,ry,rz],.027,m.cast,.016);
  for(const side of [-1,1]){
@@ -39,7 +40,8 @@ export function buildServiceSystems(ctx,engine){
  }
  const column=[[-.18,ry+.035,rz],[-.24,ry+.15,frontBase+.05],[c.body==='formula'?0:-Math.min(.38,l.baseW*.51),belt-.08,frontBase-.12]];
  for(let i=0;i<column.length-1;i++)k.rod(rack,column[i],column[i+1],.012,m.darkMetal);for(const pos of column.slice(0,2))p.joint(rack,pos,.021,'z');
- if(c.powertrain==='ev')return;
+ }
+ if(c.powertrain==='ev'||ctx.scope&&ctx.scope!=='engine')return;
  const {bottom,top,length:len,width:ew,core}=engine,driveSign=-l.mechanical.gearbox.dir;
  const accessories=p.assembly(core,'engine-accessories','발전기 · 스타터 · 필터 · 보조 배관');
  const sensors=p.assembly(accessories,'engine-sensors','압력·온도 센서 · 방수 커넥터 · 하네스 분기');

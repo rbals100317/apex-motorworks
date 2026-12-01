@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {makeCar,setCarView,disposeCar,animateCar} from './car.js';
+import {makeCar,makeInspectionCar,setCarView,disposeCar,animateCar} from './car.js';
 import {makeWorkshop,makeTrack} from './world.js';
 import {calculate,createState,stepVehicle,clamp} from './physics.js';
 import {EngineAudio} from './audio.js';
@@ -103,7 +103,7 @@ export class VehicleScene{
  }
 
  inspect(category,detailId=null){this.inspectionDetail=detailId;this.view.isolate=category||null;this.view.cutaway=false;setCarView(this.car,this.view);this.autoRotate=false;this.syncWorkshop();this.controls.minDistance=category?.15:1.05;this.camera.near=category?.012:.08;this.camera.updateProjectionMatrix();
-  let target=this.car;if(category&&(this.renderer.isSoftware||this.config.quality==='low')){if(!this.inspectionCar){this.inspectionCar=makeCar({...this.config,quality:'high'},false);this.scene.add(this.inspectionCar);animateCar(this.inspectionCar,createState(),0);}target=this.inspectionCar;this.car.visible=false;setCarView(target,this.view);}else if(!category)this.releaseInspectionModel();
+  let target=this.car;if(category&&(this.renderer.isSoftware||this.config.quality==='low')){if(this.inspectionCar?.userData.inspectionScope!==category)this.releaseInspectionModel();if(!this.inspectionCar){this.inspectionCar=makeInspectionCar(this.config,category);this.scene.add(this.inspectionCar);animateCar(this.inspectionCar,createState(),0);}target=this.inspectionCar;this.car.visible=false;setCarView(target,this.view);}else if(!category)this.releaseInspectionModel();
   if(category){const detail=detailId?isolateComponent(target,detailId):null,box=new THREE.Box3();target.updateMatrixWorld(true);if(detail)box.expandByObject(detail);else target.userData.parts.filter(g=>g.userData.category===category).forEach(g=>box.expandByObject(g));if(!box.isEmpty()){const center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3()).length(),halfFov=Math.atan(Math.tan(this.camera.fov*Math.PI/360)*Math.min(1,this.camera.aspect)),distance=Math.max(.25,size*.57/Math.sin(halfFov)),side=detailId?.includes('left')?-1:1;const direction=new THREE.Vector3(side,category==='wheels'?.26:.7,category==='wheels'?.48:1);if(detail&&/^(cylinder-|camshafts-|pistons-|turbo-|damper-|gearbox)/.test(detailId)){direction.set(.8,/^cylinder-|^camshafts-/.test(detailId)?1.65:.65,detailId==='gearbox'?-1.2:1.2).applyQuaternion(detail.getWorldQuaternion(new THREE.Quaternion()));}if(detailId&&(/^(fascia-rear|rear-lamp|registration-panel)/.test(detailId)||['dashboard','instruments','steering-controls','console'].includes(detailId)))direction.set(.45,.35,-1.3);if(detailId?.startsWith('door-')&&detailId.endsWith('-trim'))direction.set(-side,.3,-.6);this.controls.target.copy(center);this.camera.position.copy(center).add(direction.normalize().multiplyScalar(distance));this.controls.update();}}
   this.renderDirty=true;
  }

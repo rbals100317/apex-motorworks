@@ -2,20 +2,20 @@ import * as THREE from 'three';
 import {precisionKit} from './precision-kit.js';
 
 export function buildValveTrain(ctx,bank,b,{count,len,width}){
- const {k,m,low}=ctx,p=precisionKit(k,m,low),g=p.assembly(bank,'valvetrain-'+b,`뱅크 ${b+1} · 흡배기 밸브 · 리테이너 · 스프링 · 태핏`);
+ const {k,m,low}=ctx,p=precisionKit(k,m,low),g=p.assembly(bank,'valvetrain-'+b,`뱅크 ${b+1} · 밸브 기구`);
  g.userData.valveCount=count*4;
- // Hidden precision internals are built for close inspection, not CPU driving.
- if(low)return g;
- for(let i=0;i<count;i++){
-  const z=-len*.39+(count>1?i/(count-1):.5)*len*.78;
-  for(const side of [-1,1])for(const offset of [-1,1]){
-   const x=side*width*.24,zz=z+offset*.012,bore=Math.min(.037,len*.32/count,width*.32),headX=side*bore*.42,stem=new THREE.Vector3(x-headX,.074,0),valve=new THREE.Group();g.add(valve);valve.position.set(x,.001,zz);valve.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),stem.clone().normalize());valve.scale.y=stem.length()/.074;valve.scale.x=valve.scale.z=Math.min(1,bore*.27/.012);
-   p.lathe(valve,[[0,-.074],[.010,-.074],[.012,-.070],[.010,-.066],[.0032,-.062],[.0032,0],[0,0]],m.chrome,[0,0,0],'y',12);
-   p.sleeve(valve,[0,-.062,0],[0,-.042,0],.0058,m.cast,.0035);
-   p.annulus(valve,.0108,.004,.003,m.darkMetal,[0,-.053,0],'y');
-   const coil=[];for(let j=0;j<=60;j++){const t=j/60,angle=t*Math.PI*8;coil.push([Math.cos(angle)*.008,-.050+t*.041,Math.sin(angle)*.008]);}k.pipe(valve,coil,.0015,m.chrome,72);
-   p.annulus(valve,.011,.0035,.003,m.darkMetal,[0,-.007,0],'y');k.cyl(valve,.012,.007,m.cast,0,0,0,'y',16);
-   p.bake(valve,g);
+ for(const side of [-1,1]){
+  const kind=side<0?'intake':'exhaust',label=side<0?'흡기':'배기',root=p.assembly(g,`valve-set-${kind}-${b}`,`${label} 밸브 계통`),groups={};
+  for(const [key,name] of [['valves','밸브 헤드 · 스템'],['guides','가이드 · 시트'],['springs','밸브 스프링'],['retainers','리테이너 · 분할 코터'],['tappets','버킷 태핏']])groups[key]=p.assembly(root,`${key}-${kind}-${b}`,`${label} · ${name}`);
+  if(low)continue;
+  for(let i=0;i<count;i++)for(const offset of [-1,1]){
+   const z=-len*.39+(count>1?i/(count-1):.5)*len*.78,x=side*width*.24,zz=z+offset*.012,bore=Math.min(.037,len*.32/count,width*.32),headX=side*bore*.42,stem=new THREE.Vector3(x-headX,.074,0);
+   const place=(target,build)=>{const valve=new THREE.Group();target.add(valve);valve.position.set(x,.001,zz);valve.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),stem.clone().normalize());valve.scale.y=stem.length()/.074;valve.scale.x=valve.scale.z=Math.min(1,bore*.27/.012);build(valve);p.bake(valve,target);};
+   place(groups.valves,v=>p.lathe(v,[[0,-.074],[.010,-.074],[.012,-.070],[.010,-.066],[.0032,-.062],[.0032,0],[0,0]],m.chrome,[0,0,0],'y',16));
+   place(groups.guides,v=>{p.sleeve(v,[0,-.062,0],[0,-.042,0],.0058,m.copper,.0035);p.annulus(v,.0108,.004,.003,m.darkMetal,[0,-.053,0],'y');});
+   place(groups.springs,v=>{const coil=[];for(let j=0;j<=64;j++){const t=j/64,angle=t*Math.PI*10,y=-.050+.041*(t-Math.sin(t*Math.PI*2)*.08);coil.push([Math.cos(angle)*.008,y,Math.sin(angle)*.008]);}k.pipe(v,coil,.0015,m.chrome,72);});
+   place(groups.retainers,v=>{p.annulus(v,.011,.0035,.003,m.darkMetal,[0,-.007,0],'y');for(const a of [0,Math.PI]){const shape=[];for(let j=0;j<=10;j++){const t=a+.08+j/10*(Math.PI-.16);shape.push([Math.cos(t)*.0048,Math.sin(t)*.0048]);}for(let j=10;j>=0;j--){const t=a+.08+j/10*(Math.PI-.16);shape.push([Math.cos(t)*.0033,Math.sin(t)*.0033]);}const o=p.extrusion(v,shape,.004,m.chrome,[0,-.004,0],0);o.rotation.x=Math.PI/2;}});
+   place(groups.tappets,v=>p.lathe(v,[[.0105,-.004],[.012,-.004],[.012,.0035],[0,.0035],[0,.001],[.0105,.001],[.0105,-.004]],m.cast,[0,0,0],'y',20));
   }
  }
  return g;
@@ -33,22 +33,25 @@ export function buildTimingDrive(ctx,parent,{crankY,len,ez,cams,sign}){
  p.plate(cover,outline,[[0,crankY,.017]],.006,m.seal,[0,0,z+sign*.009],'z',0);
  p.plate(cover,outline,[[0,crankY,.017]],.012,m.cast,[0,0,z+sign*.018],'z',.003);
  for(let i=0;i<outline.length;i+=Math.max(1,Math.floor(outline.length/8))){const a=outline[i];p.fastener(cover,[a[0]*.96,crankY+(a[1]-crankY)*.96,z+sign*.029],sign>0?'z':'-z',.0045);}
+ const sprockets=p.assembly(g,'timing-sprockets','크랭크 · 캠 스프로킷 · 축 체결부'),chain=p.assembly(g,'timing-chain','롤러 체인 · 핀 · 천공 링크 플레이트'),tensioner=p.assembly(g,'timing-tensioner','유압 텐셔너 · 가이드 슈');
  if(low)return g;
  for(const a of gears){
-  p.annulus(g,a.r,.009,.009,m.cast,[a.x,a.y,z]);p.fastener(g,[a.x,a.y,z+sign*.008],sign>0?'z':'-z',.006);
-  p.sleeve(g,[a.x,a.y,ez+sign*len*.45],[a.x,a.y,z],.009,m.chrome,.005);
-  for(let j=0;j<16;j++){const angle=j*Math.PI/8;k.cyl(g,.0025,.012,m.darkMetal,a.x+Math.cos(angle)*a.r,a.y+Math.sin(angle)*a.r,z,'z',6);}
+  p.annulus(sprockets,a.r,.009,.009,m.cast,[a.x,a.y,z]);p.fastener(sprockets,[a.x,a.y,z+sign*.008],sign>0?'z':'-z',.006);
+  p.sleeve(sprockets,[a.x,a.y,ez+sign*len*.45],[a.x,a.y,z],.009,m.chrome,.005);
+  for(let j=0;j<16;j++){const angle=j*Math.PI/8;k.cyl(sprockets,.0025,.012,m.darkMetal,a.x+Math.cos(angle)*a.r,a.y+Math.sin(angle)*a.r,z,'z',6);}
  }
  // A closed roller chain follows the tangent envelope of the actual cam centres.
  const points=envelope(gears,.003).map(([x,y])=>new THREE.Vector3(x,y,z)),curve=new THREE.CatmullRomCurve3(points,true),length=curve.getLength(),rollers=Math.max(24,Math.ceil(length/.013));
+ // One shared perforated link form is instanced during construction, then batched.
+ const link=k.primitive('roller-chain-link',()=>{const shape=new THREE.Shape(),r=.0044,x=.0065;shape.absarc(-x,0,r,Math.PI/2,Math.PI*1.5,false);shape.absarc(x,0,r,-Math.PI/2,Math.PI/2,false);shape.closePath();for(const xx of [-x,x]){const hole=new THREE.Path();hole.absarc(xx,0,.0018,0,Math.PI*2,true);shape.holes.push(hole);}const geo=new THREE.ExtrudeGeometry(shape,{depth:.0018,bevelEnabled:false,curveSegments:4});geo.translate(0,0,-.0009);return geo;});
  for(let i=0;i<rollers;i++){
-  const a=curve.getPointAt(i/rollers),b=curve.getPointAt((i+1)/rollers);
-  k.cyl(g,.003,.012,m.chrome,a.x,a.y,z,'z',8);
-  for(const s of [-1,1])k.rod(g,[a.x,a.y,z+s*.006],[b.x,b.y,z+s*.006],.0025,m.darkMetal,6);
+  const a=curve.getPointAt(i/rollers),b=curve.getPointAt((i+1)/rollers),angle=Math.atan2(b.y-a.y,b.x-a.x),span=a.distanceTo(b);
+  k.cyl(chain,.003,.010,m.chrome,a.x,a.y,z,'z',8);
+  for(const side of [-1,1]){const at=z+side*(i%2?.0072:.0053),plate=k.mesh(chain,link,m.darkMetal,(a.x+b.x)/2,(a.y+b.y)/2,at);plate.rotation.z=angle;plate.scale.x=span/.013;k.cyl(chain,.0017,.002,m.chrome,a.x,a.y,z+side*.0086,'z',8);}
  }
  const targetY=crankY+(Math.max(...cams.map(a=>a.y))-crankY)*.45,sample=Array.from({length:160},(_,i)=>({u:i/160,point:curve.getPointAt(i/160)})).filter(a=>a.point.x>0).sort((a,b)=>Math.abs(a.point.y-targetY)-Math.abs(b.point.y-targetY))[0];
  const point=sample.point,tangent=curve.getTangentAt(sample.u),shoe=point.clone().add(new THREE.Vector3(.007,0,0));
- p.sleeve(g,[shoe.x+.03,shoe.y,z],shoe.toArray(),.009,m.cast,.005);
- k.rod(g,shoe.clone().addScaledVector(tangent,-.023).toArray(),shoe.clone().addScaledVector(tangent,.023).toArray(),.004,m.rubber);
+ p.sleeve(tensioner,[shoe.x+.03,shoe.y,z],shoe.toArray(),.009,m.cast,.005);
+ k.rod(tensioner,shoe.clone().addScaledVector(tangent,-.023).toArray(),shoe.clone().addScaledVector(tangent,.023).toArray(),.004,m.rubber);
  return g;
 }

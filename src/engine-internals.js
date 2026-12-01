@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {pistonDetail} from './reciprocating-detail.js';
 // Bored cylinder decks and connected rotating internals are separate inspection
 // assemblies. They are static at a representative crank angle in the workshop.
 export function sculptCrankcase(core,k,p,m,low,{ew,h,bottom,ez,len,count}){
@@ -21,10 +22,11 @@ export function boredBank(core,k,p,m,low,{bank,b,width,len,count,h,bottom,ez}){
  for(let i=0;i<count;i++){
   const z=-holes[i][1],angle=i*Math.PI,py=-.105+Math.cos(angle)*.014,crank=new THREE.Vector3(Math.sin(angle)*.024,bottom-.015+Math.cos(angle)*.024,ez+z).applyMatrix4(inv);
   p.sleeve(block,[0,-.08,z],[0,-.078-depth,z],bore+.001,m.darkMetal,bore-.002);
-  // Stepped piston crown and separate compression / oil control grooves.
+  if(pistonDetail(pistons,k,p,m,low,{b,i,bore,py,z,crank})){for(const s of [-1,1])p.fastener(block,[s*width*.4,-.072,z],'y',.0045);continue;}
+  // Compact driving representation; precision geometry is loaded for inspection.
   p.lathe(pistons,[[0,.012],[bore*.87,.012],[bore*.92,.007],[bore*.92,0],[bore*.84,-.002],[bore*.84,-.006],[bore*.92,-.008],[bore*.92,-.014],[bore*.84,-.016],[bore*.84,-.02],[bore*.92,-.022],[bore*.91,-.043],[bore*.7,-.05],[bore*.67,-.048],[bore*.67,-.006],[0,-.006]],m.chrome,[0,py,z]);
   for(const y of [-.004,-.018])p.annulus(pistons,bore*.89,bore*.79,.0025,m.darkMetal,[0,py+y,z],'y');
-  k.cyl(pistons,bore*.17,bore*1.9,m.darkMetal,0,py-.031,z,'x',low?14:28);
+  k.cyl(pistons,bore*.17,bore*1.9,m.darkMetal,0,py-.031,z,'z',low?14:28);
   const pin=[0,py-.031,z],end=crank.toArray();k.rod(pistons,pin,end,.009,m.cast);for(const s of [-1,1])k.rod(pistons,[s*.008,py-.031,z],new THREE.Vector3(...end).add(new THREE.Vector3(s*.008,0,0)).toArray(),.0035,m.chrome);
   p.annulus(pistons,.021,.012,.016,m.cast,end);p.annulus(pistons,.013,.009,.018,m.damper,end);
   for(const s of [-1,1]){p.fastener(pistons,[crank.x+s*.019,crank.y-.004,crank.z+.01],'z',.004);p.fastener(block,[s*width*.4,-.072,z],'y',.0045);}

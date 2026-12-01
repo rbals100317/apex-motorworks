@@ -5,6 +5,7 @@ import {buildFormulaCooling} from './formula-model.js';
 import {precisionKit} from './precision-kit.js';
 export function buildAncillaries(ctx,engine){
  const {c,l,k,m,part,low}=ctx,{L,W,wb,R,floor,belt,engineZ:ez}=l,p=precisionKit(k,m,low),bottom=engine.bottom,frameY=floor+.08;
+ if(!ctx.scope||ctx.scope==='cooling'){
  const cooling=part('cooling','Radiator, fan and coolant circuit');
  if(c.body==='formula')buildFormulaCooling(ctx,engine,cooling);
  else{
@@ -50,8 +51,12 @@ export function buildAncillaries(ctx,engine){
  }
  if(c.oilCooler&&c.powertrain!=='ev'){const oil=p.assembly(cooling,'oil-cooler','오일 쿨러 · 피팅');k.box(oil,.25,.14,.06,m.cast,-W*.62,floor+.2,radZ,.012);for(let i=0;i<10;i++)k.box(oil,.23,.003,.01,m.darkMetal,-W*.62,floor+.14+i*.013,radZ+.034,.001);for(const s of [-1,1]){const points=serviceRoute(l,[-.25,bottom+.06,ez+s*.05],[-W*.6+s*.07,floor+.27,radZ],-1,-1);p.hose(oil,points,.008,m.hose,{braid:true});recordRoute(oil,'oil',points,.008);}}
  }
+ }
+ if(!ctx.scope||ctx.scope==='electric'){
  const electric=part('electric','Battery modules and drive motors');
  buildElectrical(ctx,electric);
+ }
+ if(ctx.scope&&ctx.scope!=='transmission')return;
  const transmission=part('transmission','Gearbox, final drive and CV joints');
  if(c.powertrain!=='ev'){
   const {z:tz,y:ty,dir}=l.mechanical.gearbox,gear=p.assembly(transmission,'gearbox','변속기 · 벨 하우징 · 오일 팬');gear.position.set(0,ty,tz);if(dir<0)gear.rotation.y=Math.PI;

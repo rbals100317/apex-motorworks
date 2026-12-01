@@ -1,5 +1,6 @@
 import {runBench,BENCH_METRICS,metricDelta,benchCSV} from './engineering.js';
 import {describePart,describeComponent,partInventory,componentInventory} from './part-info.js';
+import {filterComponents} from './component-catalog.js';
 import {readRecord} from './lap-recorder.js';
 import {sanitizeConfig} from './config.js';
 import {TRACKS} from './tracks.js';
@@ -16,22 +17,45 @@ function chart(series,xKey,yKey,xLabel,yLabel,{xMax=null}={}){
  return `<svg class="engineering-chart" viewBox="0 0 608 242" role="img" aria-label="${esc(yLabel)} / ${esc(xLabel)} 비교 그래프"><text x="48" y="19" class="axis-title">${yLabel}</text>${grids}${paths}<text x="580" y="236" text-anchor="end">${xLabel}</text></svg>`;
 }
 export function installStudioTools({getConfig,getScene,getBuilds,apply,modal,toast,exitDrive}){
- let baseline=null,baselineResult=null,inspection=false,selected=null,photoFov=null,labTicket=0;const cache=new Map();
+ let baseline=null,baselineResult=null,inspection=false,selected=null,photoFov=null,labTicket=0,currentDetail='';const cache=new Map();
  try{const saved=JSON.parse(localStorage.getItem('apex-benchmark-baseline-v4')||'null');if(saved)baseline=sanitizeConfig(saved);}catch{}
  const bench=c=>{const key=JSON.stringify(c);if(!cache.has(key)){if(cache.size>=4)cache.delete(cache.keys().next().value);cache.set(key,runBench(c));}return cache.get(key);};
  const tools=document.createElement('div');tools.className='studio-tools';tools.innerHTML='<button id="inspect-parts" class="button small" aria-pressed="false">부품 검사</button><button id="photo-mode" class="button small">촬영</button><button id="wind-tunnel" class="button small">풍동 테스트</button>';
  $('.studio').appendChild(tools);
  $('#wind-tunnel').onclick=()=>openWindTunnel({getConfig,getScene,apply,modal,exitDrive});
- const panel=document.createElement('aside');panel.id='inspection-panel';panel.className='inspection-panel';panel.hidden=true;panel.innerHTML='<div class="inspection-heading"><span>COMPONENT EXPLORER</span><button id="inspection-close" aria-label="부품 검사 닫기">×</button></div><h3>부품을 직접 살펴봐.</h3><p class="inspection-hint">세부 부품을 고르고 회전·확대해 봐.</p><label for="inspection-select">부품 계통</label><select id="inspection-select"></select><label for="inspection-detail">세부 부품 확대</label><select id="inspection-detail"></select><div id="inspection-info"></div><button id="inspection-all" class="button small full">전체 차량 보기</button>';
+ const panel=document.createElement('aside');panel.id='inspection-panel';panel.className='inspection-panel';panel.hidden=true;panel.innerHTML='<div class="inspection-heading"><span>COMPONENT EXPLORER</span><button id="inspection-close" aria-label="부품 검사 닫기">×</button></div><h3>조립체에서 작은 부품까지.</h3><div class="inspection-filters"><label for="inspection-select">부품 계통</label><select id="inspection-select"></select><label for="inspection-family">세부 분류</label><select id="inspection-family"><option value="">모든 분류</option></select><label for="inspection-search">이름으로 찾기</label><input id="inspection-search" type="search" placeholder="피스톤 링, 스프링, 베어링…" autocomplete="off"><span id="inspection-count" role="status" aria-live="polite"></span><label for="inspection-detail">조립체 · 하위 부품</label><select id="inspection-detail"></select></div><div class="inspection-description"><nav id="inspection-path" aria-label="부품 경로"></nav><div id="inspection-info"></div><div id="inspection-children" aria-label="하위 부품"></div><button id="inspection-up" class="button small full">상위 조립체 보기</button><button id="inspection-all" class="button small full">전체 차량 보기</button></div>';
  $('.studio').appendChild(panel);
  const photo=document.createElement('div');photo.className='photo-controls';photo.innerHTML='<span>APEX / PHOTO STUDIO</span><button class="button small" data-photo-view="perspective">3/4</button><button class="button small" data-photo-view="side">측면</button><button class="button small" data-photo-view="rear">후면</button><label>화각 <input id="photo-fov" aria-label="촬영 화각" type="range" min="20" max="70" value="36"></label><button class="primary" id="photo-export">PNG 저장</button><button class="button" id="photo-exit">돌아가기 · ESC</button>';
  document.body.appendChild(photo);
- function refresh(){const scene=getScene();if(!scene||!inspection)return;const rows=partInventory(scene.car);$('#inspection-select').innerHTML='<option value="">전체 차량</option>'+rows.map(r=>`<option value="${r.id}" ${r.id===selected?'selected':''}>${r.name}</option>`).join('');if(selected&&!rows.some(r=>r.id===selected))selected=null;showPart(selected);}
- function renderInfo(detailId){const c=getConfig(),detail=componentInventory(getScene().car,selected).find(d=>d.id===detailId),summary=selected?describePart(selected,c):{name:'전체 차량',lines:['엔진·터보·림·캘리퍼·코일오버를 각각 확대해 살펴봐.','드래그 회전 · 스크롤 확대']},lines=detail?describeComponent(detail.id,c)||summary.lines:summary.lines;$('#inspection-info').innerHTML=`<strong>${esc(detail?.name||summary.name)}</strong>${lines.map(l=>`<p>${esc(l)}</p>`).join('')}`;}
- function showPart(id){const scene=getScene();selected=id||null;document.querySelector('#cutaway')?.classList.remove('active');document.querySelector('#rotate')?.classList.remove('active');$('#inspection-select').value=selected||'';const details=componentInventory(scene.car,selected),preferred={engine:'engine-core',chassis:'',interior:'seat-0',wheels:'wheel-front-right',suspension:'suspension-front-right',transmission:'gearbox',cooling:'radiator',electric:'battery'},focus=details.find(d=>d.id===preferred[selected])?.id||'';$('#inspection-detail').innerHTML='<option value="">계통 전체</option>'+details.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('');$('#inspection-detail').value=focus;$('#inspection-detail').disabled=!details.length;scene.inspect(selected,focus);renderInfo(focus);}
- function closeInspection(){inspection=false;panel.hidden=true;$('.studio').classList.remove('inspecting');getScene().resize();$('#inspect-parts').setAttribute('aria-pressed','false');const scene=getScene();scene.inspectionEnabled=false;scene.inspect(null);scene.cameraView('perspective');selected=null;}
+ function refresh(){const scene=getScene();if(!scene||!inspection)return;const rows=partInventory(scene.car);$('#inspection-select').innerHTML='<option value="">전체 차량</option>'+rows.map(r=>`<option value="${r.id}" ${r.id===selected?'selected':''}>${r.name}</option>`).join('');if(selected&&!rows.some(r=>r.id===selected))selected=null;showPart(selected,currentDetail);}
+ const inventory=()=>componentInventory(getScene().car,selected);
+ function renderOptions(){
+  const rows=inventory(),filtered=filterComponents(rows,{family:$('#inspection-family').value,query:$('#inspection-search').value}),families=[...new Set(filtered.map(r=>r.family))];
+  $('#inspection-detail').innerHTML='<option value="">계통 전체</option>'+families.map(f=>`<optgroup label="${esc(f)}">${filtered.filter(r=>r.family===f).map(r=>{const cylinder=/^(?:piston-|connecting-rod-|rod-).*?(\d+)-(\d+)$/.exec(r.id),suffix=cylinder?` · B${+cylinder[1]+1}/C${+cylinder[2]+1}`:'';return`<option value="${esc(r.id)}">${esc(r.name+suffix)}</option>`;}).join('')}</optgroup>`).join('');
+  $('#inspection-detail').value=filtered.some(r=>r.id===currentDetail)?currentDetail:'';$('#inspection-detail').disabled=!rows.length;
+  $('#inspection-count').textContent=rows.length?`${filtered.length}개 항목 / ${rows.length}개 · 조립체 포함`:'계통을 선택해 부품을 살펴봐.';
+ }
+ function renderInfo(detailId){
+  const rows=inventory(),detail=rows.find(d=>d.id===detailId),summary=selected?describePart(selected,getConfig()):{name:'전체 차량',lines:['계통과 세부 분류로 좁히거나 부품 이름을 검색해 봐.','드래그 회전 · 스크롤 확대']},lines=detail?describeComponent(detail.id,getConfig())||summary.lines:summary.lines;
+  $('#inspection-info').innerHTML=`<strong>${esc(detail?.name||summary.name)}</strong>${lines.map(l=>`<p>${esc(l)}</p>`).join('')}`;
+  $('#inspection-path').innerHTML=(detail?.path||[]).map(id=>`<button type="button" data-component="${esc(id)}">${esc(rows.find(r=>r.id===id)?.name||id)}</button>`).join('<span aria-hidden="true">›</span>');
+  $('#inspection-children').innerHTML=detail?.children.length?`<span class="inspection-child-label">하위 부품 ${detail.children.length}</span>`+detail.children.map(id=>`<button type="button" data-component="${esc(id)}">${esc(rows.find(r=>r.id===id)?.name||id)}</button>`).join(''):'';
+  $('#inspection-up').disabled=!detail?.parentId;
+ }
+ function focusDetail(id){currentDetail=id||'';getScene().inspect(selected,currentDetail||null);renderOptions();renderInfo(currentDetail);}
+ function showPart(id,previous=''){
+  const scene=getScene();selected=id||null;document.querySelector('#cutaway')?.classList.remove('active');document.querySelector('#rotate')?.classList.remove('active');$('#inspection-select').value=selected||'';
+  const details=inventory(),preferred={engine:'engine-core',chassis:'',interior:'seat-0',wheels:'wheel-front-right',suspension:'suspension-front-right',transmission:'gearbox',cooling:'radiator',electric:'battery'};
+  $('#inspection-family').innerHTML='<option value="">모든 분류</option>'+[...new Set(details.map(r=>r.family))].map(f=>`<option>${esc(f)}</option>`).join('');$('#inspection-family').disabled=!details.length;$('#inspection-search').value='';$('#inspection-search').disabled=!details.length;
+  const focus=details.some(d=>d.id===previous)?previous:details.find(d=>d.id===preferred[selected])?.id||'';focusDetail(focus);
+ }
+ function closeInspection(){inspection=false;panel.hidden=true;$('.studio').classList.remove('inspecting');getScene().resize();$('#inspect-parts').setAttribute('aria-pressed','false');const scene=getScene();scene.inspectionEnabled=false;scene.inspect(null);scene.cameraView('perspective');selected=null;currentDetail='';}
  $('#inspect-parts').onclick=()=>{const scene=getScene();if(!scene)return;if(inspection)return closeInspection();inspection=true;panel.hidden=false;$('.studio').classList.add('inspecting');scene.resize();scene.inspectionEnabled=true;scene.onPart=id=>showPart(id);$('#inspect-parts').setAttribute('aria-pressed','true');refresh();};
- $('#inspection-detail').onchange=e=>{getScene().inspect(selected,e.target.value||null);renderInfo(e.target.value);};$('#inspection-close').onclick=closeInspection;$('#inspection-select').onchange=e=>showPart(e.target.value);$('#inspection-all').onclick=()=>{showPart(null);getScene().cameraView('perspective');};
+ $('#inspection-detail').onchange=e=>focusDetail(e.target.value);
+ $('#inspection-search').oninput=renderOptions;$('#inspection-family').onchange=renderOptions;
+ panel.addEventListener('click',e=>{const button=e.target.closest('[data-component]');if(!button)return;$('#inspection-family').value='';$('#inspection-search').value='';focusDetail(button.dataset.component);});
+ $('#inspection-up').onclick=()=>{const parent=inventory().find(r=>r.id===currentDetail)?.parentId;if(parent){$('#inspection-family').value='';$('#inspection-search').value='';focusDetail(parent);}};
+ $('#inspection-close').onclick=closeInspection;$('#inspection-select').onchange=e=>showPart(e.target.value);$('#inspection-all').onclick=()=>{showPart(null);getScene().cameraView('perspective');};
  function closePhoto(){if(photoFov===null)return;document.body.classList.remove('photo-mode');const scene=getScene();scene.camera.fov=photoFov;scene.camera.updateProjectionMatrix();photoFov=null;scene.resize();}
  $('#photo-mode').onclick=()=>{const scene=getScene();if(!scene)return;photoFov=scene.camera.fov;scene.autoRotate=false;$('#rotate').classList.remove('active');document.body.classList.add('photo-mode');$('#photo-fov').value=photoFov;scene.resize();};
  $('#photo-exit').onclick=closePhoto;$('#photo-fov').oninput=e=>{const scene=getScene();scene.camera.fov=Number(e.target.value);scene.camera.updateProjectionMatrix();scene.renderDirty=true;};

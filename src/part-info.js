@@ -1,3 +1,4 @@
+import {componentFamily} from './component-catalog.js';
 import {CATEGORIES} from './config.js';
 import {setRenderBatching} from './render-batches.js';
 const names={chassis:'섀시 구조',engine:'엔진 · 배기',cooling:'냉각 회로',electric:'전기 구동계',transmission:'변속기 · 구동축',suspension:'서스펜션',wheels:'휠 · 브레이크',body:'차체 · 개폐 패널',interior:'실내 · 조작부',aero:'공력 장치'};
@@ -7,14 +8,58 @@ export function describePart(category,c){
  const summaries={chassis:[label(c,'chassis'),label(c,'material'),`휠베이스 ${c.wheelbase.toFixed(2)} m`],engine:[c.powertrain==='ev'?'내연기관 없음':`${c.displacement.toFixed(1)} L ${c.engine}`,label(c,'aspiration'),'정밀 검사: 밸브·캠축·연료 레일·타이밍 체인'],cooling:[label(c,'radiatorCore'),`용량 ${c.radiator.toFixed(1)}×`,c.fan?'보조 팬 장착':'보조 팬 없음'],electric:[c.powertrain==='ice'?'전기 구동계 없음':`${c.motorCount} 모터 · ${c.motorPower} kW`,`${c.battery} kWh`,label(c,'motorType')],transmission:[c.drive,label(c,'gearbox'),`${c.gears}단 · 최종 감속비 ${c.finalDrive.toFixed(1)}`],suspension:[label(c,'suspension'),`${c.spring} N/mm · ${c.damper} kNs/m`,`캠버 ${c.camber}°`],wheels:[`${c.tireWidth}/${c.sidewall} R${c.rimSize}`,`${c.disc} mm · ${c.caliperPistons}피스톤`,label(c,'wheelStyle')],body:[label(c,'body'),c.body==='formula'?'열린 콕핏 · 헤일로':label(c,'doors'),`${c.length.toFixed(2)} × ${c.width.toFixed(2)} m`],interior:[label(c,'seat'),'회전 스티어링 · 작동 계기','운전석 시점 지원'],aero:[label(c,'wing'),`받음각 ${c.wingAngle}°`,`${c.splitter} cm 스플리터 · 디퓨저 ${c.diffuser}단계`]};
  return {name:names[category]||category,lines:summaries[category]||[]};
 }
-export function partInventory(car){const rows=[];for(const [id,name] of Object.entries(names)){const parts=car.userData.parts.filter(g=>g.userData.category===id);let triangles=0,details=0;parts.forEach(g=>g.traverse(o=>{if(!o.isMesh||o.userData.renderBatch)return;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;details+=o.userData.sourceMeshCount||1;}));if(triangles)rows.push({id,name,groups:parts.length,details,triangles:Math.round(triangles)});}return rows;}
+const inventories=new WeakMap();
+export function partInventory(car){if(inventories.has(car))return inventories.get(car);const rows=[];for(const [id,name] of Object.entries(names)){const parts=car.userData.parts.filter(g=>g.userData.category===id);let triangles=0,details=0;parts.forEach(g=>g.traverse(o=>{if(!o.isMesh||o.userData.renderBatch)return;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;details+=o.userData.sourceMeshCount||1;}));if(triangles)rows.push({id,name,groups:parts.length,details,triangles:Math.round(triangles)});}inventories.set(car,rows);return rows;}
 
-// Stable semantic assembly IDs survive material batching and configuration changes.
-export function componentInventory(car,category){const rows=[];car.traverse(o=>{if(!o.userData.detail)return;let parent=o,owner=null;while(parent){if(parent.userData.category)owner=parent.userData.category;parent=parent.parent;}if(owner===category)rows.push({id:o.userData.detail.id,name:o.userData.detail.label,object:o});});return rows;}
+// One index per model. Recolouring and inspection do not change its topology.
+const indexes=new WeakMap();
+function componentIndex(car){
+ if(indexes.has(car))return indexes.get(car);
+ const categories=new Map(),byId=new Map();
+ function visit(o,category=null,parent=null){
+  if(o.userData.renderBatch)return;
+  category=o.userData.category||category;
+  if(o.userData.detail){
+   const {id,label}=o.userData.detail,path=parent?[...parent.path,parent.id]:[],family=componentFamily(id,category,parent?.family);
+   const row={id,name:label,object:o,parentId:parent?.id||null,path,depth:path.length,family,children:[],category};
+   row.searchText=[id,label,family,...path.map(id=>byId.get(id)?.name||'')].join(' ').normalize('NFKC').toLocaleLowerCase().replace(/[-·]/g,' ');
+   byId.set(id,row);if(!categories.has(category))categories.set(category,[]);categories.get(category).push(row);if(parent)parent.children.push(id);parent=row;
+  }
+  for(const child of o.children)visit(child,category,parent);
+ }
+ visit(car);const result={categories,byId};indexes.set(car,result);return result;
+}
+export function componentInventory(car,category){return componentIndex(car).categories.get(category)||[];}
 export function restoreComponentVisibility(car){const saved=car.userData.inspectionVisibility;if(saved){for(const [o,visible]of saved)o.visible=visible;delete car.userData.inspectionVisibility;}}
-export function isolateComponent(car,id){setRenderBatching(car,false);restoreComponentVisibility(car);let selected=null;car.traverse(o=>{if(o.userData.detail?.id===id)selected=o;});if(!selected)return null;const ancestors=new Set();let parent=selected;while(parent){ancestors.add(parent);parent=parent.parent;}const descendants=new Set();selected.traverse(o=>descendants.add(o));const saved=new Map();car.traverse(o=>{saved.set(o,o.visible);o.visible=!o.userData.renderBatch&&(ancestors.has(o)||descendants.has(o));});car.userData.inspectionVisibility=saved;return selected;}
+export function isolateComponent(car,id){
+ setRenderBatching(car,false);restoreComponentVisibility(car);
+ const selected=componentIndex(car).byId.get(id)?.object;if(!selected)return null;
+ const ancestors=new Set();for(let p=selected.parent;p;p=p.parent)ancestors.add(p);
+ const saved=new Map(),show=(o,value)=>{if(o.visible!==value){saved.set(o,o.visible);o.visible=value;}};
+ function visit(o){
+  if(o===selected){o.traverse(child=>show(child,!child.userData.renderBatch));return;}
+  if(ancestors.has(o)){show(o,true);for(const child of o.children)visit(child);}
+  else show(o,false); // Prune entire sibling branches without visiting their meshes.
+ }
+ visit(car);car.userData.inspectionVisibility=saved;return selected;
+}
 
 export function describeComponent(id,c){
+ if(id.startsWith('piston-unit-'))return ['크라운 → 링 → 핀 → 커넥팅 로드 → 분할 캡·베어링','하위 부품을 눌러 각 접합면을 살펴볼 수 있어.'];
+ if(id.startsWith('piston-crown-'))return ['4개 밸브 릴리프 · 중공 스커트 · 3단 링 홈'];
+ if(id.startsWith('piston-rings-'))return ['간극이 있는 압축 링 2단 · 오일 링 레일 2장','물결 형태 익스팬더와 서로 엇갈린 링 끝'];
+ if(id.startsWith('piston-pin-'))return ['중공 핀 · 구리색 부싱 · 양끝 서클립'];
+ if(id.startsWith('connecting-rod-'))return ['I형 단면 · 소단부 부싱 · 분리형 대단부','분할 캡과 베어링 셸은 하위 부품으로 분리했어.'];
+ if(id.startsWith('rod-cap-'))return ['분할 접합면 · 두 체결 볼트 · 모서리 라운드'];
+ if(id.startsWith('rod-bearing-'))return ['상하 분할 베어링 셸 · 중앙 오일 홈 · 저널 간극'];
+ if(id==='timing-chain')return ['교대 내·외측 링크 플레이트 · 실제 핀 구멍 · 롤러'];
+ if(id==='timing-sprockets')return ['크랭크·캠축 중심과 맞물린 스프로킷 · 체결 허브'];
+ if(id==='timing-tensioner')return ['유압 플런저 · 곡면 체인 가이드'];
+ if(id.startsWith('springs-'))return ['끝단 간격을 좁힌 코일 · 밸브별 독립 스프링'];
+ if(id.startsWith('retainers-'))return ['리테이너 접시 · 틈이 있는 두 조각 코터'];
+ if(id.startsWith('tappets-'))return ['안쪽이 빈 버킷 태핏 · 평탄한 캠 접촉면'];
+ if(id.startsWith('guides-'))return ['중공 밸브 가이드 · 시트 링'];
+ if(id.startsWith('spark-plugs-'))return ['리브 절연체 · 육각 체결부 · 나사산 · 접지 전극'];
  const banks=c.engine[0]==='I'?1:c.engine==='W16'?4:2,valves=Number(c.engine.slice(1))/banks*4;
  if(id.startsWith('valvetrain-'))return [`뱅크당 ${valves}개 밸브 · 실린더당 흡기 2 / 배기 2`,'밸브 스템·가이드·스프링·리테이너·태핏을 따로 모델링했습니다.'];
  if(id.startsWith('cam-cover-'))return ['곡면 커버 · 가장자리 실링 · 볼트 장착부','분해 보기에서 헤드 위로 분리됩니다.'];
