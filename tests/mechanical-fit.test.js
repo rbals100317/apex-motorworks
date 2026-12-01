@@ -58,6 +58,7 @@ test('all engine layouts expose stable service assemblies, correctly counted val
   assert.deepEqual(detailed.map(p=>p.id),ids,'detail selections persist when upgrading resolution');fine.updateMatrixWorld(true);
   const valves=detailed.filter(p=>p.id.startsWith('valvetrain-'));assert.equal(valves.reduce((n,p)=>n+p.object.userData.valveCount,0),Number(engine.slice(1))*4);
   for(const part of valves){assert(box(part.object).getSize(new THREE.Vector3()).length()>.1);}
+  const flywheel=find(fine,'flywheel-coupling'),gearInv=find(fine,'gearbox').matrixWorld.clone().invert(),vertex=new THREE.Vector3();flywheel.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++){vertex.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld).applyMatrix4(gearInv);assert(Math.hypot(vertex.x,vertex.y)<.117,'flywheel teeth clear bellhousing bore');}});
   const timing=find(fine,'timing-drive'),crank=find(fine,'crankshaft').getWorldPosition(new THREE.Vector3());assert(Math.abs(timing.userData.gears[0].y-crank.y)<1e-6);
   const camRows=detailed.filter(p=>p.id.startsWith('camshafts-'));
   assert.equal(timing.userData.gears.length,1+camRows.length*2);

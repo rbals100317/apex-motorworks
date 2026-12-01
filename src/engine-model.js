@@ -106,8 +106,8 @@ export function buildEngine(ctx){
 
  const coupling=p.assembly(system,'flywheel-coupling','플라이휠 · 크랭크 플랜지 · 벨하우징 접합');
  const face=l.mechanical.gearbox.face,clutchY=l.mechanical.gearbox.y;
- p.annulus(coupling,.118,.018,.016,m.cast,[0,clutchY,face]);p.annulus(coupling,.122,.111,.009,m.darkMetal,[0,clutchY,face]);
- if(!low)for(let i=0;i<48;i++){const angle=i*Math.PI/24;k.cyl(coupling,.003,.012,m.darkMetal,Math.cos(angle)*.123,clutchY+Math.sin(angle)*.123,face,'z',6);}
+ p.annulus(coupling,.108,.018,.016,m.cast,[0,clutchY,face]);p.annulus(coupling,.112,.101,.009,m.darkMetal,[0,clutchY,face]);
+ if(!low)for(let i=0;i<48;i++){const angle=i*Math.PI/24;k.cyl(coupling,.003,.012,m.darkMetal,Math.cos(angle)*.113,clutchY+Math.sin(angle)*.113,face,'z',6);}
  for(let i=0;i<8;i++){const angle=i*Math.PI/4;p.fastener(coupling,[Math.cos(angle)*.045,clutchY+Math.sin(angle)*.045,face],'z',.005);}
  const exhaust=p.assembly(system,'exhaust','배기 매니폴드 · 머플러 · 팁');
  if(c.body==='formula'){
