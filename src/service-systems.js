@@ -41,6 +41,23 @@ export function buildServiceSystems(ctx,engine){
  if(c.powertrain==='ev')return;
  const {bottom,top,length:len,width:ew,core}=engine;
  const accessories=p.assembly(core,'engine-accessories','발전기 · 스타터 · 필터 · 보조 배관');
+ const sensors=p.assembly(accessories,'engine-sensors','압력·온도 센서 · 방수 커넥터 · 하네스 분기');
+ for(const side of [-1,1]){
+  const x=side*ew*.47,y=bottom+engine.height*.38,z=ez-len*.28;
+  const socket=new THREE.Group();sensors.add(socket);socket.position.set(x,y,z);socket.rotation.z=-side*Math.PI/2;
+  p.lathe(socket,[[.006,-.012],[.01,-.012],[.01,0],[.012,.003],[.012,.009],[.008,.013],[0,.013]],m.cast);
+  k.cyl(socket,.012,.008,m.cast,0,.005,0,'y',6);
+  p.panel(socket,.022,.022,.027,m.hose,[0,.024,0],.006);p.panel(socket,.025,.004,.03,m.coupler,[0,.034,0],.007);
+  k.box(socket,.007,.004,.012,m.cast,0,.038,0,.001);
+  p.bake(socket,sensors);
+  const start=[x+side*.038,y,z],join=[side*(ew*.5+.031),bottom+engine.height*.62,ez+len*.31];
+  p.hose(sensors,[start,[x+side*.055,y+.03,z+.05],join],.0038,m.hose,{clamps:false});
+  p.hose(sensors,[join,[side*(ew*.5+.031),bottom+engine.height*.62,ez-len*.39]],.0055,m.hose,{clamps:false});
+  const terminal=[side*(ew*.5+.031),bottom+engine.height*.62,ez-len*.39];p.panel(sensors,.022,.016,.033,m.coupler,terminal,.005);
+  const junction=[ew*.5+.11,bottom+.154,ez+len*.54-.069];
+  p.hose(sensors,[join,[side*(ew*.5+.041),bottom+.15,ez+len*.59],[ew*.5+.11,bottom+.15,ez+len*.59],junction],.0055,m.hose,{clamps:false});
+  for(const dz of [-.23,.18]){const zz=ez+len*dz;k.box(sensors,.018,.012,.016,m.coupler,side*(ew*.5+.031),bottom+engine.height*.62,zz,.004);}
+ }
  let aux=p.assembly(accessories,'alternator','발전기 · 통풍 엔드 실드 · 구리 스테이터');
  const ax=ew*.5+.065,ay=bottom+.12,az=ez+len*.54-.044;
  // Ventilated alternator end shields expose a copper-coloured stator.

@@ -1,8 +1,12 @@
 import * as THREE from 'three';
+import {buildFormulaCooling} from './formula-model.js';
 import {precisionKit} from './precision-kit.js';
 export function buildAncillaries(ctx,engine){
  const {c,l,k,m,part,low}=ctx,{L,W,wb,R,floor,belt,engineZ:ez}=l,p=precisionKit(k,m,low),bottom=engine.bottom,frameY=floor+.08;
- const cooling=part('cooling','Radiator, fan and coolant circuit'),radZ=L-.23,radW=Math.min(W*1.15,.84),radD={single:.065,dual:.09,triple:.125}[c.radiatorCore];
+ const cooling=part('cooling','Radiator, fan and coolant circuit');
+ if(c.body==='formula')buildFormulaCooling(ctx,engine,cooling);
+ else{
+ const radZ=L-.23,radW=Math.min(W*1.15,.84),radD={single:.065,dual:.09,triple:.125}[c.radiatorCore];
  const radCeiling=Math.min(...[-.6,-.4,0,.4,.6].flatMap(q=>[-1,1].map(s=>l.deckY(q*radW,radZ+s*(radD*.5+.025)))))-.025;
  const radH=Math.min(.37,.19+c.radiator*.045,Math.max(.12,(radCeiling-floor-.11)/1.12));
  const radY=Math.min(Math.max(floor+.24,belt-.27),radCeiling-radH*.55-.04);
@@ -41,14 +45,15 @@ export function buildAncillaries(ctx,engine){
   }
  }
  if(c.oilCooler&&c.powertrain!=='ev'){const oil=p.assembly(cooling,'oil-cooler','오일 쿨러 · 피팅');k.box(oil,.25,.14,.06,m.cast,-W*.62,floor+.2,radZ,.012);for(let i=0;i<10;i++)k.box(oil,.23,.003,.01,m.darkMetal,-W*.62,floor+.14+i*.013,radZ+.034,.001);for(const s of [-1,1])p.hose(oil,[[-W*.6+s*.07,floor+.27,radZ],[-W*.58,floor+.1,ez+s*.07],[-.25,bottom+.06,ez+s*.05]],.01,m.hose,{braid:true});}
+ }
  const electric=part('electric','Battery modules and drive motors');
  if(c.powertrain!=='ice'){
-  const length=Math.min(wb-.65,1.8),thick=.075+c.battery*.0006,by=frameY+.025,pack=p.assembly(electric,'battery','배터리 케이스 · 셀 모듈 · 고전압 버스');
-  k.box(pack,W*1.3,thick,length,m.battery,0,by+thick/2,-.04,.025);k.box(pack,W*1.32,.008,length+.024,m.seal,0,by+thick,-.04,.008);
+  const packW=c.body==='formula'?Math.min(W,.42):W,length=Math.min(wb-.65,c.body==='formula'?1.05:1.8),thick=c.body==='formula'?Math.min(.07,.055+c.battery*.00015):.075+c.battery*.0006,by=c.body==='formula'?floor+.035:frameY+.025,pack=p.assembly(electric,'battery','배터리 케이스 · 셀 모듈 · 고전압 버스');
+  k.box(pack,packW*1.3,thick,length,m.battery,0,by+thick/2,-.04,.025);k.box(pack,packW*1.32,.008,length+.024,m.seal,0,by+thick,-.04,.008);
   // Individual recessed modules and raised sealing rail make the pack legible.
-  for(let i=0;i<6;i++)for(const side of [-1,1]){const x=side*W*.31,z=-length*.415+i*length*.83/5-.04;k.box(pack,W*.56,.023,length*.145,m.cast,x,by+thick+.013,z,.009);for(let j=0;j<4;j++)k.box(pack,W*.49,.003,.003,m.darkMetal,x,by+thick+.026,z+(j-1.5)*length*.024,.001);k.box(pack,.028,.008,.045,m.copper,side*.035,by+thick+.029,z,.003);}
-  for(const side of [-1,1]){k.box(pack,.027,.025,length+.012,m.battery,side*W*.645,by+thick+.007,-.04,.006);for(let i=0;i<9;i++)p.fastener(pack,[side*W*.645,by+thick+.023,-length*.46+i*length*.92/8-.04],'y',.0055);}
-  const disconnect=p.assembly(electric,'hv-disconnect','고전압 커넥터 · 서비스 플러그');k.box(disconnect,.11,.045,.09,m.cable,W*.45,by+thick+.037,-length*.42,.01);p.stamp(disconnect,'HV',[W*.45,by+thick+.061,-length*.42],.055,m.dark);k.box(disconnect,.065,.018,.012,m.dark,W*.45,by+thick+.068,-length*.42,.004);
+  for(let i=0;i<6;i++)for(const side of [-1,1]){const x=side*packW*.31,z=-length*.415+i*length*.83/5-.04;k.box(pack,packW*.56,.023,length*.145,m.cast,x,by+thick+.013,z,.009);for(let j=0;j<4;j++)k.box(pack,packW*.49,.003,.003,m.darkMetal,x,by+thick+.026,z+(j-1.5)*length*.024,.001);k.box(pack,.028,.008,.045,m.copper,side*.035,by+thick+.029,z,.003);}
+  for(const side of [-1,1]){k.box(pack,.027,.025,length+.012,m.battery,side*packW*.645,by+thick+.007,-.04,.006);for(let i=0;i<9;i++)p.fastener(pack,[side*packW*.645,by+thick+.023,-length*.46+i*length*.92/8-.04],'y',.0055);}
+  const disconnect=p.assembly(electric,'hv-disconnect','고전압 커넥터 · 서비스 플러그');k.box(disconnect,.11,.045,.09,m.cable,packW*.45,by+thick+.037,-length*.42,.01);p.stamp(disconnect,'HV',[packW*.45,by+thick+.061,-length*.42],.055,m.dark);k.box(disconnect,.065,.018,.012,m.dark,packW*.45,by+thick+.068,-length*.42,.004);
   for(let i=0;i<c.motorCount;i++){
    const z=c.motorCount===1?(c.drive==='FWD'?wb/2:-wb/2):i<2?wb/2:-wb/2,x=c.motorCount===1?0:(i%2===0?-.31:.31),r=c.motorType==='axial'?.145:.105,len=c.motorType==='axial'?.09:.23,motor=p.assembly(electric,'drive-motor-'+i,`구동 모터 ${i+1} · 인버터`);
    p.lathe(motor,[[0,-len*.54],[r*.75,-len*.54],[r,-len*.4],[r,len*.4],[r*.75,len*.54],[0,len*.54]],m.cast,[x,R+.01,z],'x');

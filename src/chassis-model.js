@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import {buildFormulaFrame} from './formula-model.js';
 import {precisionKit} from './precision-kit.js';
 export function buildChassis(ctx){
+ if(ctx.c.body==='formula')return buildFormulaFrame(ctx);
  const {c,l,k,m,part,low}=ctx,{W,L,wb,R,floor,belt,frontBase,rearBase,engineZ}=l,p=precisionKit(k,m,low),root=part('chassis','Structural chassis'),y=floor+.08,rail=W*.66,carbon=['carbonTub','raceTub'].includes(c.chassis),mat=carbon?m.carbon:m.frame;
  const cockpit=p.assembly(root,'chassis-floor','성형 바닥판 · 크로스멤버 · 터널');
  const mono=['monocoque','carbonTub','raceTub','honeycomb','extruded','skateboard'].includes(c.chassis);
@@ -60,7 +62,22 @@ export function buildChassis(ctx){
  const crash=p.assembly(root,'crash-structures','크래시 박스 · 크래시 빔');
  for(const side of [-1,1])for(const end of [-1,1]){const z=end*(L-.29);beam(crash,k,p,m.frame,[side*W*.46,y+.04,z-end*.1],[side*W*.46,y+.04,z+end*.05],.09,.075);for(let i=0;i<3;i++)k.box(crash,.1,.004,.005,m.darkMetal,side*W*.46,y+.08,z-end*.075+i*.045,.001);}
  for(const end of [-1,1])beam(crash,k,p,m.frame,[-W*.65,y+.04,end*(L-.23)],[W*.65,y+.04,end*(L-.23)],.1,.07);
- if(c.powertrain!=='ev')for(const side of [-1,1]){const x=side*.29,mountY=floor+.155;beam(cradles,k,p,m.cast,[side*W*.46,y+.06,engineZ],[x,mountY,engineZ],.05,.045);p.lathe(cradles,[[.03,0],[.04,.01],[.04,.027],[.03,.036],[0,.036]],m.rubber,[x,mountY-.02,engineZ]);p.fastener(cradles,[x,mountY+.02,engineZ],'y',.008);}
+ if(c.powertrain!=='ev'){
+  const mounts=p.assembly(root,'engine-mounts','엔진 마운트 · 고무 절연 부싱 · 주조 브래킷'),ew=c.engine[0]==='F'?.68:c.engine[0]==='I'?.28:.53;
+  for(const side of [-1,1]){
+   const x=side*(ew*.5+.045),mountY=floor+.145;
+   beam(mounts,k,p,m.cast,[side*W*.46,y+.04,engineZ],[x,mountY-.014,engineZ],.047,.035);
+   // A lower cup, rubber isolator and inner crush sleeve form a sandwich;
+   // the upper arm meets the engine casting rather than ending in free space.
+   p.lathe(mounts,[[.012,-.009],[.034,-.009],[.038,-.003],[.038,.01],[.033,.013],[.032,.001],[.012,.001],[.012,-.009]],m.cast,[x,mountY,engineZ]);
+   p.lathe(mounts,[[.012,0],[.031,0],[.034,.007],[.03,.014],[.033,.023],[.03,.03],[.012,.03],[.012,0]],m.rubber,[x,mountY,engineZ]);
+   p.sleeve(mounts,[x,mountY-.01,engineZ],[x,mountY+.039,engineZ],.012,m.chrome,.006);
+   p.panel(mounts,.065,.007,.065,m.cast,[x,mountY+.033,engineZ],.019);
+   beam(mounts,k,p,m.cast,[x,mountY+.034,engineZ],[side*ew*.46,floor+.193,engineZ],.04,.022);
+   p.fastener(mounts,[x,mountY+.039,engineZ],'y',.008);
+   for(const dz of [-.022,.022])p.fastener(mounts,[side*ew*.46,floor+.204,engineZ+dz],'y',.005);
+  }
+ }
 }
 function beam(g,k,p,mat,a,b,width,height){
  const length=new THREE.Vector3(...a).distanceTo(new THREE.Vector3(...b)),wall=Math.min(width,height)*.16,outline=[[-width/2,-height/2],[width/2,-height/2],[width/2,height/2],[-width/2,height/2]],hole=[[-width/2+wall,-height/2+wall],[-width/2+wall,height/2-wall],[width/2-wall,height/2-wall],[width/2-wall,-height/2+wall]];

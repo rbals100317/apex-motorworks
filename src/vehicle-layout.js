@@ -20,7 +20,7 @@ export function vehicleLayout(c){
   const wheelShoulder=Math.max(0,Math.min(1,(bottom-floor-.065)/(R+arch-floor-.065))),flare=.085*wheelShoulder*(1-t)**3;
   const hollow=waist*Math.exp(-((z/(wb*.33))**4))*Math.sin(t*Math.PI)**2,px=side*(w*(cubic(xs)+flare)-hollow),py=bottom+(top-bottom)*cubic(ys);return[px,py,surfaceZ(px,z)];
  }
- const engineZ=c.enginePosition==='front'?(frontBase+L)*.5:c.enginePosition==='rear'?(-L+rearBase)*.5:Math.max(-L+.48,rearBase-.4);
+ const engineZ=c.body==='formula'?-wb*.30:c.enginePosition==='front'?(frontBase+L)*.5:c.enginePosition==='rear'?(-L+rearBase)*.5:Math.max(-L+.48,rearBase-.4);
  const roofCrown=u=>(shape.boxy?.016:.048)*Math.sin(u*Math.PI)+(shape.doubleBubble?.022*Math.sin(u*2*Math.PI)**2:0);
  const glassEase=t=>t+(!shape.angular&&!shape.boxy?.035:0)*Math.sin(t*Math.PI);
  const roofLine=z=>roof+(shape.boxy?0:.045)*Math.sin(Math.max(0,Math.min(1,(z-roofRear)/(roofFront-roofRear)))*Math.PI);

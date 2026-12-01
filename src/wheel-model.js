@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {precisionKit} from './precision-kit.js';
+import {castHousing} from './manufactured-forms.js';
 const vec=a=>new THREE.Vector3(...a);
 export function buildWheels(ctx){
  const {c,l,k,m,part,low,wheels}=ctx,{W,wb,R,floor,belt,tireWidth:tw,wheelX}=l,p=precisionKit(k,m,low),rim=c.rimSize*.0254/2,discR=Math.min(c.disc/2000,rim-.05),susp=part('suspension','Connected suspension');
@@ -54,6 +55,11 @@ export function buildWheels(ctx){
   // The bearing carrier connects both wishbones, track rod and drive shaft.
   p.extrusion(suspension,[[-.043,-.12],[-.064,-.065],[-.055,.05],[-.025,.145],[.027,.145],[.056,.052],[.047,-.09],[.027,-.12]],.047,m.cast,[uprightX,R,wz],.009).rotation.y=Math.PI/2;
   p.annulus(suspension,.053,.024,.038,m.darkMetal,[uprightX,R,wz],'x');
+  // Wheel-speed pickup and its clipped flexible lead stay on the upright.
+  const pickup=[uprightX-side*.028,R+.044,wz+.018];
+  k.cyl(suspension,.007,.022,m.darkMetal,...pickup,'x',low?8:16);k.box(suspension,.016,.013,.023,m.rubber,pickup[0]-side*.009,pickup[1]+.008,pickup[2],.004);
+  p.hose(suspension,[[pickup[0]-side*.013,pickup[1]+.011,pickup[2]],[uprightX-side*.045,R+.1,wz+.025],[innerX,upperY,wz+.15]],.003,m.rubber,{clamps:false});
+  p.collar(suspension,[innerX,upperY,wz+.15],[1,0,0],.014,.009,m.darkMetal);
   for(const dz of [-.19,.19]){
    const a=[innerX,lowerY,wz+dz],b=[uprightX,R-.08,wz];forgedLink(suspension,k,p,m,a,b,.022);p.joint(suspension,a,.027,'z');
   }
@@ -87,21 +93,27 @@ function buildRotor(g,k,p,m,c,low,r,x){
  g.userData.rotor={radius:r,ventGap:.02,holeCount:holes.length};
 }
 function buildCaliper(g,k,p,m,c,low,r,x,side){
- const z=-r*.77,h=r*.53,outline=[[-.031,-h*.67],[-.027,-h],[-.005,-h*1.08],[.025,-h*.88],[.032,-h*.43],[.035,h*.44],[.025,h*.91],[-.002,h*1.08],[-.027,h],[-.034,h*.6]];
+ const z=-r*.77,h=r*.53;
  // Opposed halves and two bridges straddle the rotor without filling its gap.
  for(const s of [-1,1]){
-  const half=p.extrusion(g,outline,.022,m.caliper,[x+s*.034,0,z],.007);half.rotation.y=Math.PI/2;
+  const half=castHousing(k,g,m.caliper,[[0,h*2.04,.061,.023],[.004,h*2.13,.067,.026],[.014,h*2.12,.065,.027],[.024,h*1.97,.055,.025],[.027,h*1.84,.044,.021]],[x+s*.024,0,z],low);half.rotation.z=-s*Math.PI/2;
   const pad=p.extrusion(g,[[-.021,-h*.83],[-.024,h*.83],[.024,h*.83],[.027,-h*.83]],.004,m.seal,[x+s*.021,0,z],.004);pad.rotation.y=Math.PI/2;
   for(let i=0;i<c.caliperPistons/2;i++){
    const y=(i-(c.caliperPistons/2-1)/2)*h*1.3/(c.caliperPistons/2),pr=Math.min(.021,h*.54/(c.caliperPistons/2));
-   k.cyl(g,pr,.007,m.caliper,x+s*.048,y,z,'x',low?14:28);p.annulus(g,pr*.73,pr*.57,.0015,m.darkMetal,[x+s*.052,y,z],'x');
+   if(s===side){const boss=p.lathe(g,[[0,0],[pr,0],[pr*.98,.002],[pr*.76,.005],[0,.006]],m.caliper,[x+s*.047,y,z],'y',low?12:24);boss.rotation.z=-s*Math.PI/2;}
+   else{k.cyl(g,pr,.007,m.caliper,x+s*.048,y,z,'x',low?14:28);p.annulus(g,pr*.73,pr*.57,.0015,m.darkMetal,[x+s*.052,y,z],'x');}
   }
  }
- for(const y of [-h*.65,h*.65]){k.box(g,.092,.018,.049,m.caliper,x,y,z-.004,.007);p.fastener(g,[x+side*.054,y,z-.004],side>0?'x':'-x',.0055);}
+ for(const y of [-h*.65,h*.65]){const bridge=castHousing(k,g,m.caliper,[[-.009,.092,.049,.014],[.003,.094,.048,.015],[.009,.081,.037,.014]],[x,y,z-.004],low);p.fastener(g,[x+side*.054,y,z-.004],side>0?'x':'-x',.0055);}
+ // Separate backing plates, retaining pins and a bowed anti-rattle spring.
+ for(const s of [-1,1]){const plate=p.extrusion(g,[[-.019,-h*.8],[-.024,-h*.6],[-.024,h*.6],[-.019,h*.8],[.019,h*.8],[.024,h*.6],[.024,-h*.6],[.019,-h*.8]],.002,m.darkMetal,[x+s*.023,0,z],.003);plate.rotation.y=Math.PI/2;}
+ for(const y of [-h*.43,h*.43]){k.rod(g,[x-.045,y,z+.019],[x+.046,y,z+.019],.0024,m.chrome);p.fastener(g,[x+side*.05,y,z+.019],side>0?'x':'-x',.0035);}
+ k.grid(g,low?8:16,2,(u,v)=>[x+(v-.5)*.034,(u-.5)*h*.86,z+.021+.005*Math.sin(u*Math.PI)],m.chrome);
  p.hose(g,[[x+side*.05,-h*.73,z+.008],[x+side*.057,-h*.8,z-.01],[x+side*.057,h*.8,z-.01],[x+side*.05,h*.73,z+.008]],.0025,m.chrome,{clamps:false});
  k.cyl(g,.004,.016,m.chrome,x+side*.044,h*.99,z+.005,'y',6);k.sphere(g,.0048,m.rubber,x+side*.044,h*1.08,z+.005);
- p.stamp(g,'APEX',[x+side*.054,0,z],h*1.3,m.chrome,side>0?'x':'-x',Math.PI/2);
- p.hose(g,[[x-side*.045,h*.6,z],[x-side*.1,h+.035,z],[ -side*.13,r*.3,.03]],.0038,m.hose,{clamps:true});
+ p.stamp(g,'APEX',[x+side*.055,0,z],h*1.08,m.chrome,side>0?'x':'-x',Math.PI/2);
+ const banjo=[x-side*.052,h*.6,z+.009];p.annulus(g,.008,.003,.005,m.chrome,banjo,'x');p.fastener(g,[banjo[0]-side*.004,banjo[1],banjo[2]],side>0?'-x':'x',.0045);
+ p.hose(g,[banjo,[x-side*.09,h+.02,z+.025],[-side*.13,r*.3,.03]],.0038,m.hose,{clamps:true});
 }
 function forgedLink(g,k,p,m,a,b,r){
  const length=vec(a).distanceTo(vec(b)),link=p.extrusion(g,[[-r,0],[-r*.65,length*.22],[-r*.48,length*.78],[-r*.75,length],[r*.75,length],[r*.48,length*.78],[r*.65,length*.22],[r,0]],r*.6,m.cast,a,r*.15);link.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),vec(b).sub(vec(a)).normalize());
@@ -111,11 +123,13 @@ function buildDamper(g,k,p,m,low,a,b){
  p.lathe(g,[[.014,0],[.023,.035],[.025,length*.54],[.021,length*.59],[.009,length*.6],[.009,length*.94],[.014,length*.97]],m.damper);
  k.cyl(g,.009,length*.45,m.chrome,0,length*.73,0);
  for(let i=0;i<(low?12:22);i++){const y=length*.12+i*length*.39/((low?12:22)-1);p.annulus(g,.026,.024,.0015,m.chrome,[0,y,0],'y');}
- for(const y of [length*.26,length*.3]){p.annulus(g,.04,.024,.009,m.damper,[0,y,0],'y');for(let i=0;i<6;i++){const a=i*Math.PI/3;k.box(g,.008,.01,.006,m.darkMetal,Math.cos(a)*.038,y,Math.sin(a)*.038,.001);}}
+ for(const y of [length*.26,length*.3]){const rim=[];for(let i=0;i<48;i++){const a=i/48*Math.PI*2,r=i%8<2?.035:.04;rim.push([Math.cos(a)*r,Math.sin(a)*r]);}p.plate(g,rim,[[0,0,.024]],.009,m.damper,[0,y,0],'y',low?0:.0007);}
  p.annulus(g,.048,.023,.012,m.cast,[0,length*.33,0],'y');p.annulus(g,.045,.014,.01,m.cast,[0,length*.88,0],'y');
  k.spring(g,[0,length*.35,0],[0,length*.86,0],.037,m.spring);
  p.bellows(g,[0,length*.7,0],[0,length*.91,0],.017);
  for(const y of [0,length]){p.annulus(g,.023,.009,.025,m.cast,[0,y,0]);p.annulus(g,.016,.008,.027,m.rubber,[0,y,0]);p.fastener(g,[0,y,.016],'z',.007);}
  p.annulus(g,.06,.012,.016,m.cast,[0,length*.96,0],'y');for(let i=0;i<3;i++){const a=i*Math.PI*2/3;p.fastener(g,[Math.cos(a)*.042,length*.972,Math.sin(a)*.042],'y',.005);}
- k.cyl(g,.012,.012,m.coupler,0,length+.01,0,'y',8);
+ p.lathe(g,[[.009,0],[.012,.002],[.012,.009],[.008,.012],[0,.012]],m.coupler,[0,length+.004,0]);
+ k.box(g,.012,.0015,.002,m.chrome,0,length+.017,0,.0005);
+ for(let i=0;i<8;i++){const a=i*Math.PI/4;k.rod(g,[Math.cos(a)*.009,length+.006,Math.sin(a)*.009],[Math.cos(a)*.011,length+.011,Math.sin(a)*.011],.001,m.darkMetal);}
 }

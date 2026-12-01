@@ -56,20 +56,32 @@ export function buildFascias(ctx,body){
    const lamp=lamps[n],lg=p.assembly(g,`${id}-lamp-${n}`,`${front?'헤드램프':'테일램프'} ${n+1} · 렌즈 · 광학 모듈`),outline=lamp.outline;
    s.wall(lg,outline,map,.06,m.darkMetal,.9);
    s.skin(lg,outline,[],(q,t)=>map(q,t,.055),m.dark,low?1:2);
-   s.loop(lg,outline,(q,t)=>map(q,t,-.001),.003,m.chrome);
+   // A moulded seal and stepped bezel share the body aperture exactly.
+   s.loop(lg,outline,(q,t)=>map(q,t,.003),.0035,m.seal);
+   s.loop(lg,outline,(q,t)=>map(q,t,-.001),.0018,m.chrome);
    const minX=Math.min(...outline.map(p=>p[0])),maxX=Math.max(...outline.map(p=>p[0])),minY=Math.min(...outline.map(p=>p[1])),maxY=Math.max(...outline.map(p=>p[1])),cx=(minX+maxX)/2,cy=(minY+maxY)/2;
+   const band=(q,fraction)=>{const crossings=[];for(let j=0;j<outline.length;j++){const a=outline[j],b=outline[(j+1)%outline.length];if((a[0]>q)===(b[0]>q))continue;crossings.push(a[1]+(b[1]-a[1])*(q-a[0])/(b[0]-a[0]));}const lo=Math.min(...crossings),hi=Math.max(...crossings);return[q,lo+(hi-lo)*fraction];};
+   const ribbon=(fraction,margin=.09)=>Array.from({length:25},(_,j)=>band(minX+(maxX-minX)*(margin+(1-2*margin)*j/24),fraction));
    const light=mesh=>mesh;
    if(front){
     const moduleCount=c.headlights==='matrix'?4:c.headlights==='round'?1:2;
     for(let i=0;i<moduleCount;i++){
-     const q=cx+(i-(moduleCount-1)/2)*(maxX-minX)/(moduleCount+1),t=cy-.008,pos=map(q,t,.01),root=new THREE.Group();lg.add(root);root.position.set(...pos);root.rotation.y=lamp.side*(shape.boxy?.06:.24);root.rotation.x=-.13;
+     const q=cx+(i-(moduleCount-1)/2)*(maxX-minX)/(moduleCount+1),t=cy-.008,pos=map(q,t,.017),root=new THREE.Group();lg.add(root);root.position.set(...pos);
+     const tangent=new THREE.Vector3(...map(q+.001,t)).sub(new THREE.Vector3(...map(q-.001,t))),up=new THREE.Vector3(...map(q,t+.001)).sub(new THREE.Vector3(...map(q,t-.001))),normal=tangent.cross(up).normalize();root.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
      const available=Math.abs(map(q,maxY-.025)[1]-map(q,minY+.025)[1])*.36;
      const radius=Math.max(.01,Math.min(available,c.headlights==='round'?.046:moduleCount===4?.022:.028));
-     p.lathe(root,[[radius*1.1,-.027],[radius*1.33,-.009],[radius*1.3,0],[radius,0],[radius*.6,-.022],[radius*1.1,-.027]],m.chrome,[0,0,0],'z');
-     const lens=k.sphere(root,radius,m.lamp,0,0,.003);lens.scale.z=.36;
-     p.annulus(root,radius*1.22,radius*1.07,.004,m.darkMetal,[0,0,.005]);
+     p.lathe(root,[[radius*.62,-.032],[radius*1.24,-.012],[radius*1.27,-.003],[radius*1.12,.002],[radius*.99,0],[radius*.9,-.009],[radius*.4,-.026],[radius*.62,-.032]],m.chrome,[0,0,0],'z');
+     // Reflector facets, a cutoff shield and a recessed emitter are visible
+     // through an aspherical lens instead of a solid glowing sphere.
+     for(let j=0;j<10;j++){const a=j*Math.PI/5;k.grid(root,2,1,(u,v)=>{const r=radius*(u<.5?.5+u*.64:.82+(u-.5)*.44),z=u<.5?-.023+u*.02:-.013+(u-.5)*.016,t=(v-.5)*.0009;return[Math.cos(a)*r-Math.sin(a)*t,Math.sin(a)*r+Math.cos(a)*t,z];},m.darkMetal);}
+     k.cyl(root,radius*.59,.002,m.lamp,0,0,-.021,'z',low?16:28);
+     p.extrusion(root,[[-radius*.85,0],[-radius*.35,0],[-radius*.18,radius*.13],[radius*.8,radius*.13],[radius*.8,-radius*.39],[-radius*.85,-radius*.39]],.001,m.darkMetal,[0,0,-.01],0);
+     k.grid(root,low?24:48,low?6:10,(u,v)=>{const a=u*Math.PI*2,r=radius*v;return[Math.cos(a)*r,Math.sin(a)*r,.002+radius*.27*(1-v*v)];},m.lens);
+     p.annulus(root,radius*1.17,radius*1.005,.003,m.darkMetal,[0,0,.002]);
+     for(const side of [-1,1]){k.box(root,radius*.2,radius*.31,.007,m.darkMetal,side*radius*1.25,0,-.009,.002);p.fastener(root,[side*radius*1.25,0,-.004],'z',.0018);}
+     p.bake(root,lg);
     }
-    const drl=c.headlights==='round'?s.oval(cx,cy,(maxX-minX)*.38,(maxY-minY)*.36):[[minX+.025,cy+.026],[cx,cy+.044],[maxX-.02,maxY-.025]];
+    const drl=c.headlights==='round'?s.oval(cx,cy,(maxX-minX)*.38,(maxY-minY)*.36):ribbon(.81);
     if(c.headlights==='round')s.loop(lg,drl,(q,t)=>map(q,t,-.008),.004,m.lamp);
     else k.pipe(lg,drl.map(v=>map(...v,-.01)),.0045,m.lamp,28);
     const turn=outline.filter((_,i)=>i<Math.min(6,outline.length));k.pipe(lg,turn.map(v=>map(...v,-.005)),.003,m.amber,12);
@@ -78,9 +90,9 @@ export function buildFascias(ctx,body){
     const pos=map(cx,cy,-.003);k.cyl(lg,.019,.009,m.chrome,...pos,'z',low?16:32);
    }else if(c.taillights==='segmented'){
     const count=c.body==='muscle'?3:6;
-    for(let i=0;i<count;i++){const q=minX+(i+.6)/(count+.2)*(maxX-minX),points=[[q,cy-.025],[q+.015,cy+.025]];light(k.pipe(lg,points.map(v=>map(...v,-.006)),c.body==='muscle'?.009:.006,m.rearLamp,8));}
+    for(let i=0;i<count;i++){const q=minX+(i+.6)/(count+.2)*(maxX-minX),points=[band(q,.3),band(q,.7)];light(k.pipe(lg,points.map(v=>map(...v,-.006)),c.body==='muscle'?.009:.006,m.rearLamp,8));}
    }else{
-    for(const offset of [-.018,.018])light(k.pipe(lg,[[minX+.025,cy+offset],[cx,cy+offset+.012],[maxX-.027,cy+offset+.018]].map(v=>map(...v,-.006)),.0055,m.rearLamp,28));
+    for(const fraction of [.32,.68])light(k.pipe(lg,ribbon(fraction).map(v=>map(...v,-.006)),.0055,m.rearLamp,36));
    }
    s.skin(lg,outline,[],(q,t)=>map(q,t,-.015-.008*Math.max(0,1-((q-cx)/(maxX-minX)*2)**2)),front?m.opticGlass:m.redGlass,low?1:2);
   }

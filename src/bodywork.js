@@ -6,6 +6,8 @@ import {buildFascias} from './exterior-fascia.js';
 import {detailDoor,detailMirror,finishBody} from './body-detail.js';
 import {buildSideGlazing} from './greenhouse.js';
 import {buildLowerBody} from './lower-body.js';
+import {louverBlade} from './manufactured-forms.js';
+import {buildPanelHinges} from './panel-joints.js';
 export function buildBody(ctx){
  const {c,l,k,m,part,low,doors,hoods,brakeLights}=ctx;
  const {L,W,wb,R,floor,belt,roof,frontBase,rearBase,roofFront,roofRear,roofW,baseW,shape,width,height,deckY,sidePoint,arch}=l;
@@ -72,8 +74,12 @@ export function buildBody(ctx){
   const latch=map(0,front?.9:.1,.023);rod(liner,[latch[0]-.02,latch[1],latch[2]],[latch[0]-.02,latch[1]-.022,latch[2]],.004,m.chrome);rod(liner,[latch[0]-.02,latch[1]-.022,latch[2]],[latch[0]+.02,latch[1]-.022,latch[2]],.004,m.chrome);rod(liner,[latch[0]+.02,latch[1]-.022,latch[2]],[latch[0]+.02,latch[1],latch[2]],.004,m.chrome);
   vents.forEach(({loop,side,kind},index)=>{const vent=precision.assembly(g,id+'-vent-'+index,kind==='fender'?'곡면 펜더 추출구 · 루버':kind==='naca'?'매립형 NACA 덕트 · 하강 램프':'관통 루버 · 배출 덕트');if(kind==='naca'){const ramp=(q,t,depth=0)=>map(q,t,.004+Math.max(0,(.75-t)/.5)*.045+depth);surface.skin(vent,loop,[],ramp,m.trim,low?1:3);surface.wall(vent,loop,map,.048,m.darkMetal,1);surface.loop(vent,loop,(q,t)=>map(q,t,-.001),.0015,m.seal);return;}surface.wall(vent,loop,map,.038,m.darkMetal,.96);surface.loop(vent,loop,map,.002,m.seal);
    const q0=Math.min(...loop.map(v=>v[0])),q1=Math.max(...loop.map(v=>v[0])),t0=Math.min(...loop.map(v=>v[1])),t1=Math.max(...loop.map(v=>v[1])),count=kind==='fender'?1:c.hood==='louver'?8:5;
-   for(let i=0;i<count;i++){const t=count===1?(t0+t1)/2:t0+(i+.5)*(t1-t0)/count,depth=kind==='fender'?(t1-t0)*.55:Math.min(.026,(t1-t0)/count*.7);const blade=grid(vent,low?8:16,3,(u,v)=>{const pos=map(q0+(q1-q0)*(.04+u*.92),t+(v-.5)*depth,-.004);pos[1]+=(1-v)*.01;return pos;},m.paint);blade.userData.fenderLouver=kind==='fender';}
+   for(let i=0;i<count;i++){const t=count===1?(t0+t1)/2:t0+(i+.5)*(t1-t0)/count,depth=kind==='fender'?(t1-t0)*.55:Math.min(.026,(t1-t0)/count*.7),left=q0+(q1-q0)*.06,right=q1-(q1-q0)*.06;
+    const blade=louverBlade(k,vent,m.paint,map,{q0:left,q1:right,t,chord:depth},low);blade.userData.fenderLouver=kind==='fender';
+    for(const q of [left,right]){const a=map(q,t,-.012),b=map(q,t,.024);rod(vent,a,b,.003,m.darkMetal);}
+   }
   });
+  buildPanelHinges(ctx,body,g,id,hingeZ,map,front);
   hoodExtras(g,z0,z1);g.userData.hinge=V([0,height(hingeZ),hingeZ]);g.userData.hoodDirection=hingeZ===z0?-1:1;hoods.push(g);return g;
  }
  function hoodExtras(g,z0,z1){const z=(z0+z1)*.5,len=z1-z0;if(len<.22)return;

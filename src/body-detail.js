@@ -38,10 +38,11 @@ export function detailDoor(ctx,g,z0,z1,side){
 export function detailMirror(ctx,g,side,z){
  const {c,l,k,m,low}=ctx,p=precisionKit(k,m,low),style=c.mirrorStyle||'aero',classic=style==='classic',race=style==='stalk',x=side*(l.width(z)+(race?.16:.11)),y=l.belt+(race?.16:.11);
  const mirror=p.assembly(g,'mirror-'+side,`${side<0?'좌측':'우측'} ${classic?'라운드':race?'GT':'에어로'} 미러 · 개방형 하우징 · 유리 · 조절 조인트`);
- const base=[side*l.baseW,y-.025,z+.035],neck=[x,y-.027,z+.026];
+ const mountZ=z+.035,mountTop=l.windowTop(mountZ,side)[1],mountT=Math.max(.02,Math.min(.65,(y-.025-l.belt-.045)/(mountTop-l.belt-.045))),base=l.sideGlassPoint(mountZ,mountT,side,-.004),neck=[x,y-.027,z+.026];
  k.pipe(mirror,[base,[side*(l.width(z)+.045),y-(race?.075:.035),z+.025],neck],classic?.009:race?.009:.013,classic?m.chrome:m.darkMetal,24);
  p.joint(mirror,neck,classic?.017:.014,'x');p.fastener(mirror,[neck[0]+side*.014,neck[1],neck[2]],side>0?'x':'-x',.004);
- k.box(mirror,.023,.048,.061,m.seal,...base,.014);
+ const mountSurface=surfaceKit(k,low),foot=mountSurface.rounded([[-.032,-.018],[.027,-.018],[.034,.016],[-.025,.023]],.3);
+ mountSurface.skin(mirror,foot,[],(u,v)=>l.sideGlassPoint(mountZ+u,Math.max(.005,mountT+v/Math.max(.1,mountTop-l.belt-.045)),side,-.004),m.seal,1);
  const rx=classic?.075:race?.092:.106,ry=classic?.075:race?.031:.045,rz=classic?.039:race?.075:.105,back=-.65,edge=Math.sqrt(1-back*back),material=classic?m.chrome:race?m.trim:m.paint;
  // The shell ends at the rear rim. Reflective glass is not buried inside a
  // closed ellipsoid, and its sealing lip shares the exact aperture boundary.
@@ -63,10 +64,13 @@ export function finishBody(ctx,body,cabin){
  if(!shape.open&&!shape.targa){
   for(const side of [-1,1])k.pipe(trim,Array.from({length:14},(_,i)=>{const a=l.roofPoint(roofRear+(roofFront-roofRear)*i/13,side>0?1:0);a[1]+=.001;return a;}),.005,m.seal,40);
  }
- const details=p.assembly(body,'body-hardware','패널 실링 · 펜더 고정부 · 주유구');
+ const details=p.assembly(body,'body-hardware','곡면 주유구 · 패널 실링 · 펜더 고정부'),surface=surfaceKit(k,low);
  for(const side of [-1,1]){
-  const z=-l.wb/2+.05,pos=l.sidePoint(z,.8,side);pos[0]+=side*.003;
-  p.annulus(details,.046,.044,.003,m.seal,pos,'x');k.cyl(details,.043,.003,m.paint,pos[0]+side*.002,pos[1],pos[2],'x',low?24:48);
+  // The access flap follows the quarter panel in both directions. Its centre
+  // and size are selected from the available sheet metal above the wheel arch.
+  const z=Math.max(-l.L+.12,-l.wb/2-l.arch*.78),pos=l.sidePoint(z,.64,side),available=Math.min(...[-.045,0,.045].map(d=>l.sidePoint(z+d,1,side)[1]-l.sidePoint(z+d,0,side)[1])),radius=Math.min(.043,available*.23);
+  const flapMap=(u,v)=>{const zz=z+u,yy=pos[1]+v;let lo=0,hi=1;for(let i=0;i<18;i++){const t=(lo+hi)/2;if(l.sidePoint(zz,t,side)[1]<yy)lo=t;else hi=t;}const point=l.sidePoint(zz,(lo+hi)/2,side);point[0]+=side*.002;return point;},outline=surface.oval(0,0,radius,radius);
+  surface.skin(details,outline,[],flapMap,m.paint,1);surface.loop(details,outline,flapMap,.0015,m.seal);
   for(const wz of [-l.wb/2,l.wb/2])for(let i=0;i<5;i++){const a=.15+i*(Math.PI-.3)/4,zz=wz+Math.cos(a)*(l.arch+.013),x=side*(l.width(zz)-.028),y=l.R+Math.sin(a)*(l.arch+.013);p.fastener(details,[x,y,l.surfaceZ(x,zz)],side>0?'x':'-x',.004);}
  }
 }
