@@ -1,3 +1,4 @@
+import {mechanicalFloorY} from './mechanical-layout.js';
 import * as THREE from 'three';
 import {buildFormulaFrame} from './formula-model.js';
 import {precisionKit} from './precision-kit.js';
@@ -7,8 +8,8 @@ export function buildChassis(ctx){
  const cockpit=p.assembly(root,'chassis-floor','성형 바닥판 · 크로스멤버 · 터널');
  const mono=['monocoque','carbonTub','raceTub','honeycomb','extruded','skateboard'].includes(c.chassis);
  // Pressed floor with footwells, an integrated transmission tunnel and stiffening beads.
- k.grid(cockpit,low?24:40,low?36:64,(u,v)=>{const x=(u*2-1)*W*.72,z=(v-.5)*wb,tunnel=c.chassis==='skateboard'?0:.055*Math.exp(-((x/.16)**4)),foot=-.014*Math.sin(v*Math.PI)**2*Math.sin(u*Math.PI*2)**2,bead=.006*Math.cos(v*Math.PI*28)**12;return[x,y+tunnel+foot+bead,z];},mat);
- for(const z of [-wb*.42,0,wb*.42])beam(cockpit,k,p,mat,[-W*.7,y-.025,z],[W*.7,y-.025,z],.048,.048);
+ k.grid(cockpit,low?24:40,low?36:64,(u,v)=>{const x=(u*2-1)*W*.72,z=(v-.5)*wb,tunnel=c.chassis==='skateboard'?0:.055*Math.exp(-((x/.16)**4)),foot=-.014*Math.sin(v*Math.PI)**2*Math.sin(u*Math.PI*2)**2,bead=.006*Math.cos(v*Math.PI*28)**12;return[x,c.powertrain==='ice'?Math.max(mechanicalFloorY(c,l,x,z),y+tunnel+foot+bead):mechanicalFloorY(c,l,x,z)+bead*.12,z];},mat);
+ for(const z of [-wb*.42,0,wb*.42])for(const side of [-1,1]){const inner=c.powertrain==='ice'?.24:l.mechanical.pack.outer+.04;beam(cockpit,k,p,mat,[side*inner,y-.025,z],[side*W*.7,y-.025,z],.048,.048);}
  const rails=p.assembly(root,'chassis-rails','사이드 실 · 중공 레일 · 결합부');
  if(c.chassis==='spaceframe'){
   for(const side of [-1,1]){
@@ -23,7 +24,8 @@ export function buildChassis(ctx){
    for(let i=0;i<pts.length-1;i++)beam(rails,k,p,mat,pts[i],pts[i+1],.13,.115);
    for(let i=0;i<7;i++){const z=-wb*.44+i*wb*.88/6;p.fastener(rails,[side*(x+.06),y,z],side>0?'x':'-x',.009);}
   }
-  for(let i=0;i<5;i++)beam(rails,k,p,mat,[-x,y,-wb*.45+i*wb*.9/4],[x,y,-wb*.45+i*wb*.9/4],.07,.085);
+  const crossZ=c.powertrain==='ice'?Array.from({length:5},(_,i)=>-wb*.45+i*wb*.9/4):[-wb*.45,l.mechanical.pack.z-l.mechanical.pack.length/2-.12,l.mechanical.pack.z+l.mechanical.pack.length/2+.12,wb*.45];
+  for(const z of crossZ)beam(rails,k,p,mat,[-x,y,z],[x,y,z],.07,.085);
  }else if(c.chassis==='backbone'){
   beam(rails,k,p,mat,[0,y+.05,-wb*.51],[0,y+.05,wb*.51],.29,.19);
   for(const z of [-wb*.4,wb*.4])for(const side of [-1,1])beam(rails,k,p,mat,[0,y+.04,z*.76],[side*rail,y+.04,z],.1,.08);
@@ -39,9 +41,12 @@ export function buildChassis(ctx){
  }
  if(mono){
   const walls=p.assembly(root,'bulkheads','벌크헤드 · 서비스 개구부');
-  for(const z of [frontBase,rearBase]){
+  for(const z of [frontBase,l.mechanical.cabinRear]){
    const height=carbon?.36:.23,width=W*.67,holes=[[0,height*.58,.065],[-width*.58,height*.55,.043],[width*.58,height*.55,.043]],outline=[[-width,0],[-width,height*.73],[-width*.83,height],[width*.83,height],[width,height*.73],[width,0]];
-   p.plate(walls,outline,holes,.018,mat,[0,y,z],'z',.005);
+   const lower=Array.from({length:25},(_,i)=>{const x=width-i*width*2/24;return[x,Math.max(0,mechanicalFloorY(c,l,x,z)-y+.012)];});
+   const usable=holes.filter(([x,yy,r])=>yy-r>Math.max(...[-r,0,r].map(dx=>mechanicalFloorY(c,l,x+dx,z)-y))+.025);
+   p.plate(walls,[...outline.slice(0,5),...lower],usable,.018,mat,[0,y,z],'z',.003);
+   k.pipe(walls,lower.map(([x,yy])=>[x,y+yy+.003,z+.014]),.004,m.seal,40);
    for(const side of [-1,1])p.fastener(walls,[side*width*.82,y+height*.74,z+.015],'z',.007);
   }
   if(c.chassis==='honeycomb')for(let i=0;i<18;i++){const x=-W*.62+i*W*1.24/17;p.annulus(walls,.02,.015,.025,m.damper,[x,y+.035,rearBase+.025],'z');}
@@ -50,7 +55,7 @@ export function buildChassis(ctx){
  for(const z of [-wb/2,wb/2]){
   for(const side of [-1,1]){
    const a=[side*W*.56,y+.06,z-.19],b=[side*W*.56,y+.06,z+.19];beam(cradles,k,p,m.frame,a,b,.065,.07);
-   beam(cradles,k,p,m.frame,[0,y+.04,z],[side*W*.56,y+.06,z-.16],.065,.07);beam(cradles,k,p,m.frame,[0,y+.04,z],[side*W*.56,y+.06,z+.16],.065,.07);
+   for(const end of [-1,1])beam(cradles,k,p,m.frame,[0,y+.04,z+end*.29],[side*W*.56,y+.06,z+end*.23],.065,.07);
    const topY=c.body==='formula'?Math.max(R+.15,belt-.12)+.08:l.suspensionTop(z),x=side*W*.64;
    const outline=[[-.09,0],[-.07,topY-y-.025],[-.025,topY-y+.015],[.025,topY-y+.015],[.07,topY-y-.025],[.09,0]];
    const bracket=p.plate(cradles,outline,[[0,(topY-y)*.55,.028]],.019,m.cast,[x,y,z]);

@@ -4,7 +4,7 @@ import {wheelHouseInner} from './body-envelope.js';
 
 // Close the volume behind the seats with a body-appropriate, serviceable cabin.
 export function buildRearCabin(ctx,parent,seatZ,seatX){
- const {c,l,k,m,low}=ctx,p=precisionKit(k,m,low),{rearBase,baseW,belt,shape}=l;
+ const {c,l,k,m,low}=ctx,p=precisionKit(k,m,low),{baseW,belt,shape}=l,rearBase=l.mechanical.cabinRear;
  const front=seatZ-.34,rear=rearBase+.009,depth=front-rear;if(depth<.04)return;
  const g=p.assembly(parent,'rear-compartment','후면 실내 · 격벽 · 수납 공간'),half=baseW*.96;
  const family=shape.fourDoor||['gt','hatch','muscle','jdm','rearCoupe','targa'].includes(c.body);

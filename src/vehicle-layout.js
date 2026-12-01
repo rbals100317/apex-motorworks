@@ -1,3 +1,4 @@
+import {mechanicalLayout} from './mechanical-layout.js';
 import {getBodyProfile} from './platforms.js';
 export function vehicleLayout(c){
  const shape=getBodyProfile(c.body),L=c.length/2,W=c.width/2,wb=c.wheelbase,R=c.rimSize*.0254/2+c.tireWidth/1000*c.sidewall/100;
@@ -30,5 +31,6 @@ export function vehicleLayout(c){
  function sideGlassPoint(z,t,side,depth=0){const top=windowTop(z,side);return[side*baseW*(1-t)+top[0]*t+side*.008*Math.sin(t*Math.PI)-side*depth,belt+.045+(top[1]-belt-.045)*t,z];}
  const doorFront=Math.min(frontBase-.06,wb/2-arch*.65),doorBack=Math.max(rearBase+.12,-wb/2+arch*.65),doorMid=doorFront+(doorBack-doorFront)*.53;
  function suspensionTop(z){const ceiling=Math.min(...[-.10,0,.10].map(dx=>deckY(W*.64+dx,z)))-.065;return Math.min(Math.max(R+.23,belt-.04),ceiling);}
- return {shape,L,W,wb,R,floor,ride,belt,roof,frontBase,rearBase,roofFront,roofRear,roofW,baseW,tireWidth,wheelX,arch,archReach,engineZ,width,height,archBottom,deckY,sidePoint,surfaceZ,roofCrown,roofLine,roofPoint,glassEase,glassPoint,windowTop,sideGlassPoint,doorFront,doorBack,doorMid,suspensionTop,diffuser:c.diffuser,rearEngine:c.powertrain!=='ev'&&c.enginePosition==='rear'};
+ const layout={config:c,shape,L,W,wb,R,floor,ride,belt,roof,frontBase,rearBase,roofFront,roofRear,roofW,baseW,tireWidth,wheelX,arch,archReach,engineZ,width,height,archBottom,deckY,sidePoint,surfaceZ,roofCrown,roofLine,roofPoint,glassEase,glassPoint,windowTop,sideGlassPoint,doorFront,doorBack,doorMid,suspensionTop,diffuser:c.diffuser,rearEngine:c.powertrain!=='ev'&&c.enginePosition==='rear'};
+ layout.mechanical=mechanicalLayout(c,layout);layout.engineZ=layout.mechanical.engine.z;return layout;
 }

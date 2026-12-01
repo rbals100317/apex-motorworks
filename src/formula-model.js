@@ -16,7 +16,7 @@ function loft(k,s,g,sections,mat,low,{openFront=false}={}){
 
 export function buildFormulaFrame(ctx){
  const{l,k,m,low,part}=ctx,p=precisionKit(k,m,low),root=part('chassis','Formula survival cell and subframes'),f=formulaEnvelope(l),cell=p.assembly(root,'formula-cell','포뮬러 생존 셀 · 벌크헤드 · 서스펜션 픽업');
- p.panel(cell,.58,.035,1.35,m.carbon,[0,l.floor+.065,.1],.13);
+ p.panel(cell,.58,.012,1.35,m.carbon,[0,l.floor+.014,.1],.13);
  for(const side of [-1,1]){
   k.pipe(cell,[[side*.25,l.floor+.11,-.53],[side*.29,l.floor+.4,-.4],[side*.28,l.floor+.43,.43],[side*.18,l.floor+.2,.8]],.028,m.carbon,32);
   for(const wz of [-l.wb/2,l.wb/2]){

@@ -1,10 +1,11 @@
+import {cabinClearanceY} from './mechanical-layout.js';
 import {precisionKit} from './precision-kit.js';
 import {buildCabinWheelTrim} from './wheel-housings.js';
 
-export function cabinFloorPoint(l,q,z){const x=q*l.baseW*.96,y=Math.max(l.floor+.11,l.belt-.41)-.03+.072*Math.exp(-((x/.115)**4))+.025*Math.abs(q)**8;return[x,y,z];}
+export function cabinFloorPoint(l,q,z){const x=q*l.baseW*.96,y=Math.max(Math.max(l.floor+.11,l.belt-.41)-.03+.072*Math.exp(-((x/.115)**4))+.025*Math.abs(q)**8,cabinClearanceY(l,x,z));return[x,y,z];}
 
 export function buildCabinShell(ctx,parent){
- const {l,k,m,low}=ctx,p=precisionKit(k,m,low),{rearBase,frontBase,belt,baseW,doorBack,doorFront,roofRear,roofFront}=l;
+ const {l,k,m,low}=ctx,p=precisionKit(k,m,low),{frontBase,belt,baseW,doorBack,doorFront,roofRear,roofFront}=l,rearBase=l.mechanical.cabinRear;
  const g=p.assembly(parent,'cabin-envelope','실내 연결 패널 · 풋웰 · 벌크헤드 · 도어 실');
  buildCabinWheelTrim(ctx,g);
  const sideBottom=(z,side)=>{const a=l.sidePoint(z,.015,side);a[0]-=side*.057;return a;};

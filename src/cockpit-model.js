@@ -6,7 +6,7 @@ import {buildCabinShell,cabinFloorPoint} from './cabin-shell.js';
 import {buildRearCabin} from './rear-cabin.js';
 
 export function buildCockpit(ctx){
- const {c,l,k,m,part,low,rig}=ctx,p=precisionKit(k,m,low),s=surfaceKit(k,low),{floor,belt,roof,frontBase,rearBase,roofFront,roofRear,baseW,roofW,shape}=l;
+ const {c,l,k,m,part,low,rig}=ctx,p=precisionKit(k,m,low),s=surfaceKit(k,low),{floor,belt,roof,frontBase,roofFront,roofRear,baseW,roofW,shape}=l,rearBase=l.mechanical.cabinRear;
  const g=part('interior','Sculpted cockpit, trim and controls'),floorY=Math.max(floor+.11,belt-.41),seatZ=Math.max(rearBase+.23,frontBase-.72),seatX=Math.min(.38,baseW*.51),dashZ=frontBase-.12,sx=-seatX,sy=belt+.035,sz=frontBase-.32;
  const shell=p.assembly(g,'cockpit-floor','성형 카펫 · 터널 · 풋레스트');
  k.grid(shell,low?18:32,low?12:22,(u,v)=>cabinFloorPoint(l,u*2-1,rearBase+(frontBase-rearBase)*v),m.leather);
