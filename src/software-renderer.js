@@ -9,7 +9,7 @@ export class SoftwareRenderer{
  setPixelRatio(){}
  setSize(w,h){const factor=Math.min(1,760/w),width=Math.max(1,Math.round(w*factor)),height=Math.max(1,Math.round(h*factor));if(width===this.width&&height===this.height)return;this.width=width;this.height=height;this.domElement.width=width;this.domElement.height=height;this.frame=this.ctx.createImageData(width,height);this.depth=new Float32Array(width*height);}
  render(scene,camera){
-  const w=this.width,h=this.height,data=this.frame.data,depth=this.depth,cache=this.geometryCache,info=this.info.render;info.calls=info.triangles=info.occluded=0;depth.fill(Infinity);
+  const w=this.width,h=this.height,data=this.frame.data,depth=this.depth,cache=this.geometryCache,info=this.info.render;info.calls=info.triangles=info.occluded=info.occludedTriangles=0;depth.fill(Infinity);
   const tileSize=12,tilesX=Math.ceil(w/tileSize),tilesY=Math.ceil(h/tileSize);if(this.tileDepth?.length!==tilesX*tilesY)this.tileDepth=new Float32Array(tilesX*tilesY);const tileDepth=this.tileDepth;let occlusionReady=false;
   const bg=scene.background?.clone()||new THREE.Color('#202a30');bg.convertLinearToSRGB();const br=bg.r*255,bgG=bg.g*255,bb=bg.b*255;
   for(let i=0;i<w*h;i++){data[i*4]=br;data[i*4+1]=bgG;data[i*4+2]=bb;data[i*4+3]=255;}
@@ -53,7 +53,23 @@ export class SoftwareRenderer{
   // test match raster(), so this removes work without dropping visible detail.
   function rasterCandidate(p,ai,bi,ci){
    const ax=p[ai],ay=p[ai+1],bx=p[bi],by=p[bi+1],cx=p[ci],cy=p[ci+1];
-   return Math.abs((bx-ax)*(cy-ay)-(by-ay)*(cx-ax))>=.05&&Math.ceil(Math.max(ax,bx,cx))>=0&&Math.floor(Math.min(ax,bx,cx))<w&&Math.ceil(Math.max(ay,by,cy))>=0&&Math.floor(Math.min(ay,by,cy))<h;
+   if(Math.abs((bx-ax)*(cy-ay)-(by-ay)*(cx-ax))<.05)return false;
+   const x0=Math.max(0,Math.floor(Math.min(ax,bx,cx))),x1=Math.min(w-1,Math.ceil(Math.max(ax,bx,cx))),y0=Math.max(0,Math.floor(Math.min(ay,by,cy))),y1=Math.min(h-1,Math.ceil(Math.max(ay,by,cy)));
+   if(x1<x0||y1<y0)return false;
+   // A merged assembly can extend around a panel while most of its triangles
+   // are hidden. Test their conservative screen bounds before vertex lighting.
+   // Large triangles stay on the raster path to bound the cost of this test.
+   if(occlusionReady){
+    const left=Math.floor(x0/tileSize),right=Math.floor(x1/tileSize),top=Math.floor(y0/tileSize),bottom=Math.floor(y1/tileSize);
+    if((right-left+1)*(bottom-top+1)<=4){
+     // Include raster()'s tiny negative barycentric edge allowance in the
+     // nearest-depth bound, including triangles with a steep depth gradient.
+     const maxZ=Math.max(p[ai+2],p[bi+2],p[ci+2]),minZ=Math.min(p[ai+2],p[bi+2],p[ci+2]),nearest=1/(maxZ+.00002*(maxZ-minZ));let hidden=true;
+     for(let y=top;y<=bottom&&hidden;y++)for(let x=left;x<=right;x++)if(tileDepth[y*tilesX+x]+.0001>=nearest){hidden=false;break;}
+     if(hidden){info.occludedTriangles++;return false;}
+    }
+   }
+   return true;
   }
   function raster(a,b,c,alpha=1,wire=false,ai=0,bi=0,ci=0){
    const ax=a[ai],ay=a[ai+1],az=a[ai+2],ar=a[ai+3],ag=a[ai+4],ab=a[ai+5],bx=b[bi],by=b[bi+1],bz=b[bi+2],br=b[bi+3],bg=b[bi+4],bb=b[bi+5],cx=c[ci],cy=c[ci+1],cz=c[ci+2],cr=c[ci+3],cg=c[ci+4],cb=c[ci+5];

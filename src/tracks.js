@@ -124,7 +124,7 @@ export function makeTrack(type='circuit',wet=false,low=false,crashPreset='mixed'
   for(const side of [-1,1]){ribbon(moving,straight,side*(halfWidth-.3),side*(halfWidth-.13),white,.015,-18);const rail=barrier.clone();rail.side=THREE.DoubleSide;barriers(moving,straight,side*(halfWidth+3.5),rail);}
   for(let i=-80;i<80;i++)for(const side of [-1,1])box(moving,.15,.015,7,white,side*4,.012,i*20);
   for(let i=-15;i<16;i++)for(const side of [-1,1]){box(moving,.18,8,.18,barrier,side*16,4,i*100);box(moving,3,.12,.4,white,side*15,8,i*100);}
-  route.update=z=>{moving.position.z=Math.floor(z/200)*200;floor.position.z=moving.position.z;};
+  route.update=z=>{const next=Math.floor(z/200)*200;if(moving.position.z===next)return;moving.position.z=next;floor.position.z=next;floor.updateMatrix();};
  }else if(type==='crashlab'){
   floor.position.y=-.2;box(group,64,.06,340,asphalt,0,-.03,0);
   addCrashLabDetail(group);

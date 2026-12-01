@@ -26,11 +26,16 @@ export function compileCarRender(car){
   geometry.computeBoundingSphere();const mesh=new THREE.Mesh(geometry,items[0].material);mesh.name='Compiled '+category+' surfaces';mesh.castShadow=items[0].castShadow;mesh.receiveShadow=items[0].receiveShadow;
   mesh.userData.renderBatch=true;mesh.userData.category=category;mesh.userData.sourceMeshCount=items.length;mesh.matrixAutoUpdate=false;anchor.add(mesh);batches.push(mesh);items.forEach(o=>sources.set(o,o.visible));
  }
- d.renderBatches={batches,sources,enabled:false};setRenderBatching(car,true);return d.renderBatches;
+ // Rigid local transforms do not change while the compiled view is active.
+ // Keep world transforms live so the car, hinges and rotating controls still
+ // move. Inspection/deformation restores the original update flags first.
+ const rigidTransforms=new Map();car.traverse(o=>{if(!anchors.has(o))rigidTransforms.set(o,o.matrixAutoUpdate);});
+ d.renderBatches={batches,sources,rigidTransforms,enabled:false};setRenderBatching(car,true);return d.renderBatches;
 }
 
 export function setRenderBatching(car,enabled){
  const state=car.userData.renderBatches;if(!state||state.enabled===enabled)return;
+ for(const [o,auto]of state.rigidTransforms){if(enabled){if(auto)o.updateMatrix();o.matrixAutoUpdate=false;}else o.matrixAutoUpdate=auto;}
  for(const [o,visible]of state.sources)o.visible=enabled?false:visible;
  for(const o of state.batches)o.visible=enabled;
  state.enabled=enabled;

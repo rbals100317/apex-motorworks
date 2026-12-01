@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {weldRigidGeometry} from './rigid-geometry.js';
 import {assignPlanarUV} from './materials.js';
 import {removeDegenerateFaces,isStraightPath} from './geometry-cleanup.js';
 export const V=(v)=>new THREE.Vector3(...v);
@@ -23,6 +24,6 @@ export function modelKit(low){
  function spring(g,a,b,r,m){const length=V(a).distanceTo(V(b)),pts=[];for(let i=0;i<=100;i++){const t=i/100;pts.push(new THREE.Vector3(Math.cos(t*Math.PI*13)*r,length*t,Math.sin(t*Math.PI*13)*r));}const o=mesh(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),low?100:170,.0065,low?6:10,false),m);o.position.copy(V(a));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),V(b).sub(V(a)).normalize());return o;}
  // Each rigid part is batched independently. Hinges, steering pivots and wheel
  // rotation groups stay separate, while repeated bolts/fins share draw calls.
- function batch(group){for(const child of [...group.children])if(child.isGroup)batch(child);const sets=new Map();for(const o of group.children){if(!o.isMesh||o.userData.keep||Array.isArray(o.material))continue;const key=o.material.uuid;if(!sets.has(key))sets.set(key,[]);sets.get(key).push(o);}for(const list of sets.values()){if(list.length<2)continue;const copies=list.map(o=>{o.updateMatrix();const geo=o.geometry.clone();geo.applyMatrix4(o.matrix);if(geo.index)return geo;const indexed=mergeVertices(geo);geo.dispose();return indexed;});const geo=mergeGeometries(copies,false);copies.forEach(g=>g.dispose());if(!geo)continue;const merged=mesh(group,geo,list[0].material);merged.name='Batched rigid detail';merged.userData.sourceMeshCount=list.length;for(const o of list){group.remove(o);retire(o.geometry);}}}
+ function batch(group){for(const child of [...group.children])if(child.isGroup)batch(child);const sets=new Map();for(const o of group.children){if(!o.isMesh||o.userData.keep||Array.isArray(o.material))continue;const key=o.material.uuid;if(!sets.has(key))sets.set(key,[]);sets.get(key).push(o);}for(const list of sets.values()){if(list.length<2)continue;const copies=list.map(o=>{o.updateMatrix();const geo=o.geometry.clone();geo.applyMatrix4(o.matrix);return weldRigidGeometry(geo);});const geo=mergeGeometries(copies,false);copies.forEach(g=>g.dispose());if(!geo)continue;const merged=mesh(group,geo,list[0].material);merged.name='Batched rigid detail';merged.userData.sourceMeshCount=list.length;for(const o of list){group.remove(o);retire(o.geometry);}}}
  return{primitive,mesh,box,cyl,rod,pipe,sphere,ring,grid,quad,bolts,spring,batch,finish};
 }
