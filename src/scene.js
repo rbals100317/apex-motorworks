@@ -14,6 +14,7 @@ import {BASE_BUILDS} from './platforms.js';
 import {LapRecorder,ghostPose} from './lap-recorder.js';
 import {compileCarRender} from './render-batches.js';
 import {updateCarConfig} from './car-update.js';
+import {FrameLoop} from './frame-loop.js';
 export class VehicleScene{
  constructor(container,c,onFrame,onEvent){
   Object.assign(this,{container,config:c,onFrame,onEvent,mode:'build',paused:false,keys:{},cameraMode:0,view:{exploded:0,wireframe:false,open:false,cutaway:false,isolate:null},autoRotate:false,s:createState(),p:calculate(c),audio:new EngineAudio(),lap:{count:0,best:null,last:null,start:0},bots:[],samples:[]});
@@ -34,9 +35,15 @@ export class VehicleScene{
   this.raycaster=new THREE.Raycaster();this.pointerStart=null;this.renderer.domElement.addEventListener('pointerdown',e=>{this.pointerStart=[e.clientX,e.clientY];});this.renderer.domElement.addEventListener('pointerup',e=>{if(this.inspectionEnabled&&this.mode==='build'&&this.pointerStart&&Math.hypot(e.clientX-this.pointerStart[0],e.clientY-this.pointerStart[1])<5)this.pickPart(e);this.pointerStart=null;});
   this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(container);this.setQuality(c.quality);this.setLighting(c.studioLight);this.resize();
   this.renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();this.onEvent('그래픽 연결이 끊겼어. 자동 저장된 설계는 새로고침 후 복구할 수 있어.');});
-  window.addEventListener('keydown',e=>this.key(e,true));window.addEventListener('keyup',e=>this.key(e,false));window.addEventListener('blur',()=>this.pauseWhenHidden());document.addEventListener('visibilitychange',()=>{if(document.hidden)this.pauseWhenHidden();});
-  this.last=performance.now();this.frames=0;this.fps=0;this.fpsTime=this.last;this.animate=this.animate.bind(this);requestAnimationFrame(this.animate);if(this.renderer.isSoftware)this.onEvent('호환 그래픽 모드 · 하드웨어 가속을 켜면 반사와 그림자까지 볼 수 있어.');
+  window.addEventListener('keydown',e=>this.key(e,true));window.addEventListener('keyup',e=>this.key(e,false));window.addEventListener('blur',()=>this.pauseWhenHidden());document.addEventListener('visibilitychange',()=>{if(document.hidden){this.pauseWhenHidden();this.loop.stop();}else{this.renderDirty=true;}});
+  this.last=performance.now();this.frames=0;this.fps=0;this.fpsTime=this.last;this.loop=new FrameLoop((now,dt)=>this.animate(now,dt));this.loop.wake();const modal=document.getElementById('modal');this.modalObserver=new MutationObserver(()=>{if(this.mode==='build'&&modal.open)this.loop.stop();else this.renderDirty=true;});this.modalObserver.observe(modal,{attributes:true,attributeFilter:['open']});if(this.renderer.isSoftware)this.onEvent('호환 그래픽 모드 · 하드웨어 가속을 켜면 반사와 그림자까지 볼 수 있어.');
  }
+ get renderDirty(){return this._renderDirty;}
+ set renderDirty(value){this._renderDirty=value;if(value)this.loop?.wake();}
+ get autoRotate(){return this._autoRotate;}
+ set autoRotate(value){this._autoRotate=value;this.renderDirty=true;}
+ get paused(){return this._paused;}
+ set paused(value){this._paused=value;if(value&&this.audio&&this.config)this.audio.update(this.s,this.config,false);this.renderDirty=true;}
  pauseWhenHidden(){this.keys={};if(this.mode==='drive'){this.paused=true;this.onEvent('pause');}}
  setQuality(q){const ratio=q==='low'?1:Math.min(devicePixelRatio,q==='ultra'?2.5:1.75);if(q===this.appliedQuality&&ratio===this.appliedRatio)return;this.appliedQuality=q;this.appliedRatio=ratio;this.renderer.setPixelRatio(ratio);this.renderer.shadowMap.enabled=q!=='low';const size=q==='ultra'?4096:2048;if(this.sun.shadow.mapSize.x!==size){this.sun.shadow.mapSize.set(size,size);this.sun.shadow.map?.dispose();this.sun.shadow.map=null;}this.renderer.shadowMap.needsUpdate=true;this.resize();}
  updateShadowBounds(){const camera=this.sun.shadow.camera,extent=this.mode==='drive'?14:4.8;camera.left=camera.bottom=-extent;camera.right=camera.top=extent;camera.far=this.mode==='drive'?80:32;camera.updateProjectionMatrix();this.sun.shadow.normalBias=this.mode==='drive'?.018:.004;this.renderer.shadowMap.needsUpdate=true;}
@@ -77,7 +84,7 @@ export class VehicleScene{
   const forward=new THREE.Vector3(Math.sin(s.yaw),0,Math.cos(s.yaw)),pos=new THREE.Vector3(s.x,this.groundY,s.z);let targetPos,look;
   if(this.cameraMode===0){targetPos=pos.clone().addScaledVector(forward,-8.4-Math.abs(s.speed)*.025);targetPos.y+=3.6;look=pos.clone().addScaledVector(forward,9);look.y+=1.05;}
   else if(this.cameraMode===1){targetPos=pos.clone().addScaledVector(forward,1.15);targetPos.y+=1.05+c.rideHeight/100;look=pos.clone().addScaledVector(forward,30);look.y+=1.1+this.grade*30;}
-  else if(this.cameraMode===2){this.car.updateMatrixWorld(true);const eye=this.car.userData.rig.eye||[0,1.05,0];targetPos=new THREE.Vector3(...eye).applyMatrix4(this.car.matrixWorld);look=targetPos.clone().addScaledVector(forward,35);look.y+=this.grade*35-2.2;}
+  else if(this.cameraMode===2){this.car.updateWorldMatrix(true,false);const eye=this.car.userData.rig.eye||[0,1.05,0];targetPos=new THREE.Vector3(...eye).applyMatrix4(this.car.matrixWorld);look=targetPos.clone().addScaledVector(forward,35);look.y+=this.grade*35-2.2;}
   else{targetPos=pos.clone().addScaledVector(forward,-7);targetPos.y+=20;look=pos.clone().addScaledVector(forward,10);}
   const camGround=t.nearest(targetPos.x,targetPos.z).y||0;targetPos.y=Math.max(camGround+.5,targetPos.y);if(this.cameraFollow){this.camera.position.x+=s.x-this.cameraFollow.x;this.camera.position.y+=this.groundY-this.cameraFollow.y;this.camera.position.z+=s.z-this.cameraFollow.z;}this.cameraFollow={x:s.x,y:this.groundY,z:s.z};this.camera.position.lerp(targetPos,this.cameraMode===1||this.cameraMode===2?1:1-Math.exp(-dt*7));this.camera.lookAt(look);this.sun.position.set(s.x+12,this.groundY+18,s.z+8);this.sun.target.position.set(s.x,this.groundY,s.z);
   if(!this.paused){animateCar(this.car,s,dt);this.effects.update(dt,s,c,this.groundY,this.camera);}
@@ -100,13 +107,15 @@ export class VehicleScene{
   const material=new THREE.MeshBasicMaterial({color:'#d9e7cc',transparent:true,opacity:.08,depthWrite:false,side:THREE.DoubleSide});this.lightPools=[];for(const side of [-1,1]){const pool=new THREE.Mesh(new THREE.CircleGeometry(1,24),material);pool.rotation.x=-Math.PI/2;pool.scale.set(3.5,17,1);pool.userData.skipSoftware=false;this.headlightGroup.add(pool);this.lightPools.push({pool,side});}this.headlightGroup.visible=false;
  }
  setDriveLighting(){const name=this.config.driveLight||'day',wet=this.config.weather==='wet';const light=name==='night'?{bg:'#111e30',sun:.25,ambient:.7,fill:.2,exposure:1.35,cpu:.5}:name==='sunset'?{bg:'#ae8b7e',sun:2.1,ambient:1.15,fill:.5,exposure:1.1,cpu:.84}:{bg:wet?'#93a6b0':'#b9ccd6',sun:wet?1.9:3.2,ambient:1.8,fill:1.2,exposure:1.08,cpu:1};this.scene.background.set(light.bg);this.scene.fog.color.set(light.bg);this.sun.color.set(name==='sunset'?'#ffb17b':'#fff4e9');this.sun.intensity=light.sun;this.ambient.intensity=light.ambient;this.fill.intensity=light.fill;this.rim.intensity=name==='night'?.3:1.1;this.scene.userData.softwareLight=light.cpu;this.renderer.toneMappingExposure=light.exposure;this.headlightGroup.visible=name!=='day';}
- updateHeadlights(){if(!this.headlightGroup.visible)return;const l=this.car.userData.layout;this.car.updateMatrixWorld(true);for(const h of this.headlights){h.light.position.copy(new THREE.Vector3(h.side*l.W*.65,l.belt-.12,l.L+.08).applyMatrix4(this.car.matrixWorld));h.target.position.copy(new THREE.Vector3(h.side*1.1,.06,l.L+38).applyMatrix4(this.car.matrixWorld));}for(const {pool,side}of this.lightPools){pool.position.copy(new THREE.Vector3(side*.7,.035,l.L+15).applyMatrix4(this.car.matrixWorld));pool.rotation.set(-Math.PI/2,0,-this.s.yaw);pool.visible=this.renderer.isSoftware;}}
- animate(now){requestAnimationFrame(this.animate);const dt=Math.min((now-this.last)/1000,.12);this.last=now;if(document.hidden||this.mode==='build'&&document.getElementById('modal')?.open){this.renderActive=false;this.frames=0;this.fps=0;this.fpsTime=now;return;}
+ updateHeadlights(){if(!this.headlightGroup.visible)return;const l=this.car.userData.layout;this.car.updateWorldMatrix(true,false);for(const h of this.headlights){h.light.position.copy(new THREE.Vector3(h.side*l.W*.65,l.belt-.12,l.L+.08).applyMatrix4(this.car.matrixWorld));h.target.position.copy(new THREE.Vector3(h.side*1.1,.06,l.L+38).applyMatrix4(this.car.matrixWorld));}for(const {pool,side}of this.lightPools){pool.position.copy(new THREE.Vector3(side*.7,.035,l.L+15).applyMatrix4(this.car.matrixWorld));pool.rotation.set(-Math.PI/2,0,-this.s.yaw);pool.visible=this.renderer.isSoftware;}}
+ animate(now,dt){this.last=now;if(document.hidden||this.mode==='build'&&document.getElementById('modal')?.open){this.renderActive=false;this.frames=0;this.fps=0;this.fpsTime=now;return;}
   const driving=this.mode==='drive'&&!this.paused;
   if(this.mode==='drive'){if(driving||this.renderDirty)this.drive(dt);}else{this.controls.autoRotate=this.autoRotate;this.controls.update();}
   this.audio.update(this.s,this.config,this.mode==='drive'&&!this.paused&&!this.s.exploded);
-  if(driving||this.autoRotate||this.renderDirty){if(driving)this.renderer.shadowMap.needsUpdate=true;const start=performance.now();this.renderer.render(this.scene,this.camera);this.renderMs=performance.now()-start;this.frames++;this.lastRenderAt=now;this.renderDirty=false;}
-  if(now-this.fpsTime>800){this.fps=Math.round(this.frames*1000/(now-this.fpsTime));this.frames=0;this.fpsTime=now;}this.renderActive=now-(this.lastRenderAt??-Infinity)<250;
-  if(!this.lastUI||now-this.lastUI>100){this.onFrame(this.s,this);this.lastUI=now;}
+  const rendered=driving||this.autoRotate||this.renderDirty;
+  if(rendered){if(driving)this.renderer.shadowMap.needsUpdate=true;const start=performance.now();this.renderer.render(this.scene,this.camera);this.renderMs=performance.now()-start;this.frames++;this.lastRenderAt=now;this.renderDirty=false;}
+  if(now-this.fpsTime>800){this.fps=Math.round(this.frames*1000/(now-this.fpsTime));this.frames=0;this.fpsTime=now;}this.renderActive=!!rendered;
+  if(!this.renderActive||!this.lastUI||now-this.lastUI>100){this.onFrame(this.s,this);this.lastUI=now;}
+  return driving||this.autoRotate||!!rendered;
  }
 }

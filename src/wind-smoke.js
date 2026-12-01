@@ -52,14 +52,14 @@ export class SmokePool{
  }
  setField(field){this.field=field;this.step(0);}
  step(delta){
-  const dt=clamp(Number(delta)||0,0,.08),f=this.field,n=f.steps-1;this.elapsed+=dt;this.count=Math.max(1,Math.min(this.capacity,Math.round(this.capacity*clamp(this.density,.15,1))));
+  const dt=clamp(Number(delta)||0,0,.08),f=this.field,n=f.steps-1,speed=clamp(this.speed,0,400),turbulence=clamp(this.turbulence,0,1);this.elapsed+=dt;this.count=Math.max(1,Math.min(this.capacity,Math.round(this.capacity*clamp(this.density,.15,1))));
   for(let i=0;i<this.count;i++){
    const path=f.paths[i%f.paths.length],data=path.data,r0=this.random[i*3],r1=this.random[i*3+1],r2=this.random[i*3+2];
    const before=Math.min(n-1,Math.floor(this.phase[i]*n)),v=data[before*4+3];
-   this.phase[i]=(this.phase[i]+dt*clamp(this.speed,0,400)/3.6*.105*v/f.length)%1;
+   this.phase[i]=(this.phase[i]+dt*speed/3.6*.105*v/f.length)%1;
    const t=this.phase[i]*n,j=Math.min(n-1,Math.floor(t)),a=t-j;
    let x=data[j*4]+(data[j*4+4]-data[j*4])*a,y=data[j*4+1]+(data[j*4+5]-data[j*4+1])*a,z=data[j*4+2]+(data[j*4+6]-data[j*4+2])*a;
-   const behind=Math.max(0,-z-f.layout.L),wake=smooth(behind/1.8),swirl=(.01+wake*.16)*clamp(this.turbulence,0,1),angle=behind*4+this.elapsed*2+r0*6.283;
+   const behind=Math.max(0,-z-f.layout.L),wake=smooth(behind/1.8),swirl=(.01+wake*.16)*turbulence,angle=behind*4+this.elapsed*2+r0*6.283;
    x+=(r0-.5)*.028+Math.sin(angle)*swirl;y+=(r1-.5)*.022+Math.cos(angle*.85+r2)*swirl*(path.route==='under'?.35:1);
    y=Math.max(.018,y);this.positions[i*3]=x;this.positions[i*3+1]=y;this.positions[i*3+2]=z;
    this.sizes[i]=(.045+r2*.022+wake*.14)*(path.route==='under'?.65:1);this.stretch[i]=1+1.65*(1-wake);
@@ -100,9 +100,10 @@ export class SmokeCompositor{
    if(d<camera.near||d>camera.far||r<.3||cx+rx<0||cy+ry<0||cx-rx>=w||cy-ry>=h)continue;
    const opacity=Math.min(.8,pool.opacity[i]*1.8),red=pool.colors[i*3]*255,green=pool.colors[i*3+1]*255,blue=pool.colors[i*3+2]*255;
    const minX=Math.max(0,Math.floor(cx-rx)),maxX=Math.min(w-1,Math.ceil(cx+rx)),minY=Math.max(0,Math.floor(cy-ry)),maxY=Math.min(h-1,Math.ceil(cy+ry));
+   const along=16/(r*stretch),across=16/r;
    for(let py=minY;py<=maxY;py++)for(let px=minX;px<=maxX;px++){
     const pixel=py*w+px;if(depth[pixel]<d)continue;const dx=px+.5-cx,dy=py+.5-cy;
-    const kx=Math.floor(16+(dx*cs+dy*sn)*16/(r*stretch)),ky=Math.floor(16+(-dx*sn+dy*cs)*16/r);if(kx<0||kx>=32||ky<0||ky>=32)continue;
+    const kx=Math.floor(16+(dx*cs+dy*sn)*along),ky=Math.floor(16+(-dx*sn+dy*cs)*across);if(kx<0||kx>=32||ky<0||ky>=32)continue;
     const a=this.kernel[ky*32+kx]*opacity;if(a<.003)continue;const at=pixel*4;out[at]+=(red-out[at])*a;out[at+1]+=(green-out[at+1])*a;out[at+2]+=(blue-out[at+2])*a;
    }
   }
