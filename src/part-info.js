@@ -44,7 +44,40 @@ export function isolateComponent(car,id){
  visit(car);car.userData.inspectionVisibility=saved;return selected;
 }
 
+const precisionDescriptions={
+ 'turbo-compressor':['두께가 있는 스크롤 외피·내피 · 열린 벨마우스 · 과급 출구'],
+ 'turbo-turbine':['내열 스크롤 · 배기 입구 · 축방향 배기 출구'],
+ 'turbo-center':['베어링 통과 보어 · 상부 오일 공급 · 하부 리턴 플랜지'],
+ 'turbo-rotor':['컴프레서 휠과 터빈 휠을 연결하는 공통 축','축·냉각측 휠·고온측 휠을 각각 검사할 수 있어.'],
+ 'turbo-shaft':['동축 저널 · 양끝 휠 장착부 · 육각 축 너트'],
+ 'turbo-compressor-wheel':['주날개 6장 · 짧은 스플리터 6장','앞·뒷면과 끝단이 있는 곡면 블레이드'],
+ 'turbo-turbine-wheel':['곡면 터빈 블레이드 10장 · 공통 축 장착 허브'],
+ 'turbo-seals':['양끝 씰 링 · 오일 디플렉터 · 축 통과 간극'],
+ 'turbo-heatshield':['얇은 성형 차열판 · 경사진 어깨 · 중앙 통과 구멍'],
+ 'turbo-wastegate':['중공 액추에이터 캔 · 장착 브래킷 · 로드 · 링크'],
+ 'turbo-diaphragm':['고무 다이어프램 · 내부 복귀 코일 스프링'],
+ 'turbo-hardware':['중앙 하우징 V 밴드 · 플랜지 볼트 · 와셔'],
+ 'injector-unit':['몸체 → 노즐 → 니들·스프링 → 솔레노이드 → 실링','실린더마다 별도의 조립체와 하위 부품을 선택할 수 있어.'],
+ 'injector-body':['연료 입구 · 중공 금속 몸체 · 커넥터 하우징'],
+ 'injector-nozzle':['노즐 시트 · 6개 실제 분사 구멍 · 중앙 니들 통로'],
+ 'injector-coil':['구리 권선 · 중공 보빈 · 단자 · 절연 엔드 플레이트'],
+ 'injector-needle':['원추형 니들 팁 · 가는 스템 · 솔레노이드 아마추어'],
+ 'injector-spring':['니들 복귀 스프링 · 상부 시트 · 중앙 연료 통로'],
+ 'injector-seals':['상하 O링 · 판형 고정 클립 · 몸체 접합부'],
+ 'throttle-body':['흡기 보어 · 버터플라이 · 구동부 · 위치 센서','주행 스로틀 입력에 따라 버터플라이가 회전해.'],
+ 'throttle-housing':['실제로 열린 흡기 통로 · 가공 플랜지 · 연결 립'],
+ 'throttle-gasket':['보어를 막지 않는 얇은 플랜지 실링'],
+ 'throttle-butterfly':['얇은 밸브 판 · 공통 회전축 · 체결 나사'],
+ 'throttle-actuator':['모터 하우징 · 축 연결부 · 방수 커넥터 · 단자'],
+ 'throttle-cover':['얇은 커버 · 둘레 실링 · 독립 체결 볼트'],
+ 'throttle-gears':['두 감속 기어 · 톱니 · 축 복귀 스프링'],
+ 'throttle-sensor':['위치 센서 기판 · 패키지 · 축 끝 장착부'],
+ 'throttle-hardware':['플랜지 장착 볼트 · 와셔 · 육각 소켓']
+};
 export function describeComponent(id,c){
+ const detailKey=id.startsWith('injector-')?id.replace(/-\d+-\d+$/,''):id.replace(/-\d+$/,'');
+ if(detailKey==='turbo-bearings')return c.turboBearing==='ball'?['두 열의 볼 · 안쪽/바깥쪽 레이스 · 케이지 · 축 간극']:['청동 저널 부싱 · 둘레 오일 홈 · 스러스트 와셔'];
+ if(precisionDescriptions[detailKey])return precisionDescriptions[detailKey];
  if(id.startsWith('cam-shell-'))return ['열린 하부 · 일정한 외피 두께 · 둥근 어깨 · 관통 플러그 구멍'];
  if(id.startsWith('cam-gasket-'))return ['헤드 접합면을 따르는 둘레 실링 · 플러그 웰 씰'];
  if(id.startsWith('cam-hardware-'))return ['중공 볼트 보스 · 고무 그로밋 · 와셔·육각 체결부'];

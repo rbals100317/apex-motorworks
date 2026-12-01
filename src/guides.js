@@ -15,3 +15,5 @@ suspension:{double:'두 개의 A암으로 휠을 지지',macpherson:'수직 스�
 export const guideFor=f=>PART_GUIDE[f.key]||f.desc||'차량 구성과 외형을 조절합니다.';
 
 PART_GUIDE.exhaustTune='실제 차량 녹음 기반 엔진음의 톤과 감속 팝·배기 화염 빈도를 선택합니다. 레이스 세팅은 고회전 감속과 변속 시 짧은 화염을 표시하며 전기차에는 적용되지 않습니다.';
+
+PART_GUIDE.turboBearing='터보 내부를 저널 부싱 또는 듀얼 볼 베어링으로 구성합니다. 부품 검사에서 축·레이스·씰을 따로 볼 수 있으며 출력 수치는 바꾸지 않습니다.';

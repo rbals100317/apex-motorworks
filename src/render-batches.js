@@ -6,7 +6,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 // Every moving hinge/axle/control remains a separate transform anchor.
 export function compileCarRender(car){
  if(car.userData.renderBatches)return car.userData.renderBatches;
- const d=car.userData,rig=d.rig||{},anchors=new Set([car,rig.steering,d.wing,...(rig.needles||[]),...(rig.pedals||[]),...(rig.pulleys||[]),...(d.doors||[]).map(x=>x.group),...(d.hoods||[]),...(d.wheels||[]).flatMap(x=>[x.pivot,x.spin])].filter(Boolean));
+ const d=car.userData,rig=d.rig||{},anchors=new Set([car,rig.steering,d.wing,...(rig.needles||[]),...(rig.pedals||[]),...(rig.pulleys||[]),...(rig.throttles||[]),...(d.doors||[]).map(x=>x.group),...(d.hoods||[]),...(d.wheels||[]).flatMap(x=>[x.pivot,x.spin])].filter(Boolean));
  car.updateMatrixWorld(true);const bins=new Map(),relative=new THREE.Matrix4();
  car.traverseVisible(o=>{
   if(!o.isMesh||anchors.has(o)||Array.isArray(o.material)||o.material.transparent||o.userData.renderBatch)return;
