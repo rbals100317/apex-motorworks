@@ -30,9 +30,14 @@ export function buildTimingDrive(ctx,parent,{crankY,len,ez,cams,sign}){
  const {k,m,low}=ctx,p=precisionKit(k,m,low),g=p.assembly(parent,'timing-drive','타이밍 체인 · 스프로킷 · 가이드 · 텐셔너'),cover=p.assembly(parent,'timing-cover','타이밍 커버 · 가스켓 · 장착 플랜지');
  const z=ez+sign*len*.52,gears=[{x:0,y:crankY,r:.045},...cams],outline=envelope(gears,.015);
  cover.userData.releaseSign=sign;g.userData.gears=gears;g.userData.chainZ=z;
- p.plate(cover,outline,[[0,crankY,.017]],.006,m.seal,[0,0,z+sign*.009],'z',0);
- p.plate(cover,outline,[[0,crankY,.017]],.012,m.cast,[0,0,z+sign*.018],'z',.003);
- for(let i=0;i<outline.length;i+=Math.max(1,Math.floor(outline.length/8))){const a=outline[i];p.fastener(cover,[a[0]*.96,crankY+(a[1]-crankY)*.96,z+sign*.029],sign>0?'z':'-z',.0045);}
+ const leaf=(id,label)=>{const item=p.assembly(cover,id,label);return low?cover:item;},shell=leaf('timing-shell','중공 타이밍 하우징 · 리브 · 열린 후면'),seal=leaf('timing-gasket','둘레 가스켓 · 크랭크 오일 씰'),hardware=leaf('timing-hardware','커버 체결 볼트 · 장착부');
+ const inset=distance=>outline.map((point,i)=>{const a=outline[(i+outline.length-1)%outline.length],b=outline[(i+1)%outline.length],edge1=new THREE.Vector2(point[0]-a[0],point[1]-a[1]).normalize(),edge2=new THREE.Vector2(b[0]-point[0],b[1]-point[1]).normalize(),n1=new THREE.Vector2(-edge1.y,edge1.x),n2=new THREE.Vector2(-edge2.y,edge2.x),v=n1.clone().add(n2).multiplyScalar(distance/(1+n1.dot(n2)));return[point[0]+v.x,point[1]+v.y];});
+ p.plate(seal,outline,[inset(.0045)],.002,m.seal,[0,0,z+sign*.001],'z',0);
+ p.plate(shell,outline,[inset(.003)],.022,m.cast,[0,0,z+sign*.013],'z',0);
+ p.plate(shell,outline,[[0,crankY,.017]],.003,m.cast,[0,0,z+sign*.0255],'z',0);
+ p.annulus(seal,.022,.0145,.005,m.seal,[0,crankY,z+sign*.025]);p.annulus(seal,.025,.021,.002,m.chrome,[0,crankY,z+sign*.028]);
+ for(const cam of cams)k.rod(shell,[cam.x*.8,crankY+(cam.y-crankY)*.65,z+sign*.029],[cam.x,cam.y,z+sign*.029],.002,m.cast,low?6:10);
+ const mount=inset(.007);for(let i=0;i<mount.length;i+=Math.max(1,Math.floor(mount.length/8))){const a=mount[i];p.fastener(hardware,[a[0],a[1],z+sign*.029],sign>0?'z':'-z',.0045);}
  const sprockets=p.assembly(g,'timing-sprockets','크랭크 · 캠 스프로킷 · 축 체결부'),chain=p.assembly(g,'timing-chain','롤러 체인 · 핀 · 천공 링크 플레이트'),tensioner=p.assembly(g,'timing-tensioner','유압 텐셔너 · 가이드 슈');
  if(low)return g;
  for(const a of gears){

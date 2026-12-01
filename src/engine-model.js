@@ -1,3 +1,5 @@
+import {buildMuffler,exhaustMarker} from './exhaust-detail.js';
+import {buildCamCover,buildOilSystem} from './engine-covers.js';
 import {buildValveTrain,buildTimingDrive} from './engine-service-detail.js';
 import * as THREE from 'three';
 import {sculptCrankcase,boredBank,crankAssembly} from './engine-internals.js';
@@ -24,18 +26,15 @@ export function buildEngine(ctx){
  // A stepped casting, gasket flange and ribbed sump form a continuous crankcase.
  sculptCrankcase(core,k,p,m,low,{ew,h,bottom,ez,len,count});
  crankAssembly(core,k,p,m,low,{bottom,ez,len,count,dir:l.mechanical.gearbox.dir});
- k.box(core,ew*.84,.014,len+.026,m.seal,0,bottom-.004,ez,.006);
- k.box(core,ew*.88,.018,len+.036,m.chrome,0,bottom-.015,ez,.006);
- p.extrusion(core,[[-ew*.43,0],[-ew*.35,-.068],[ew*.35,-.068],[ew*.43,0]],len*.89,m.darkMetal,[0,bottom-.026,ez],.008);
- for(let i=0;i<7;i++){const z=ez-len*.4+i*len*.8/6;k.box(core,ew*.7,.009,.012,m.cast,0,bottom-.094,z,.002);for(const s of [-1,1]){p.fastener(core,[s*ew*.4,bottom-.001,z],'y',.006);k.rod(core,[s*ew*.47,bottom+.025,z],[s*ew*.36,bottom+h*.49,z],.007,m.cast);}}
- p.fastener(core,[0,bottom-.09,ez-len*.46],'z',.012,m.damper);
+ buildOilSystem(ctx,core,{bottom,ez,len,ew,sign:timingSign});
+ for(let i=0;i<7;i++){const z=ez-len*.4+i*len*.8/6;for(const side of [-1,1])k.rod(core,[side*ew*.47,bottom+.025,z],[side*ew*.36,bottom+h*.49,z],.007,m.cast);}
  for(let b=0;b<banks;b++){
   const side=banks===1?0:b/(banks-1)*2-1,angle=flat?side*1.45:banks===4?[-.65,-.22,.22,.65][b]:side*.48,crankY=bottom-.015,by=flat?crankY+.265/Math.tan(1.45):top-.024,bx=flat?side*.265:(by-crankY)*Math.tan(angle)+(banks===4?(b<2?-.05:.05):0),width=inline?.245:banks===4?.09:.19;
   const bank=p.assembly(core,'cylinder-head-'+b,`실린더 헤드 ${b+1} · 캠 커버 · 점화부`);bank.position.set(bx,by,ez);bank.rotation.z=-angle;
   boredBank(core,k,p,m,low,{bank,b,width,len,count,h,bottom,ez});
   buildValveTrain(ctx,bank,b,{count,len,width});
   bank.updateMatrix();for(const side of [-1,1]){const at=new THREE.Vector3(side*width*.24,.025,0).applyMatrix4(bank.matrix);timingCams.push({x:at.x,y:at.y,r:Math.min(.028,width*.17)});}
-  const cover=p.assembly(bank,'cam-cover-'+b,`뱅크 ${b+1} · 탈착식 캠 커버 · 실링 · 체결부`),ignition=p.assembly(bank,'ignition-'+b,`뱅크 ${b+1} · 점화 코일 · 커넥터 · 하네스`),fuel=p.assembly(bank,'fuel-rail-'+b,`뱅크 ${b+1} · 연료 레일 · 인젝터 · 피팅`);
+  const cover=buildCamCover(ctx,bank,b,{width,len,count}),ignition=p.assembly(bank,'ignition-'+b,`뱅크 ${b+1} · 점화 코일 · 커넥터 · 하네스`),fuel=p.assembly(bank,'fuel-rail-'+b,`뱅크 ${b+1} · 연료 레일 · 인젝터 · 피팅`);
   const detail=(parent,id,label)=>{const child=p.assembly(parent,id+'-'+b,label);return low?parent:child;};
   const coils=detail(ignition,'coil-packs','점화 코일 · 방수 커넥터'),wires=detail(ignition,'ignition-wiring','점화 배선 · 분기');
   const plugs=p.assembly(ignition,'spark-plugs-'+b,'스파크 플러그 · 절연체 · 전극'),boots=p.assembly(ignition,'coil-boots-'+b,'점화 코일 부츠 · 실링');
@@ -44,15 +43,9 @@ export function buildEngine(ctx){
   p.plate(bank,headOutline,chambers,.018,m.cast,[0,-.069,0],'y',.003);
   for(const side of [-1,1])k.box(bank,.019,.057,len+.015,m.cast,side*(width*.5+.003),-.039,0,.007);
   for(const end of [-1,1])k.box(bank,width,.057,.018,m.cast,0,-.039,end*len*.5,.007);
-  k.box(cover,width+.014,.008,len+.028,m.seal,0,-.007,0,.004);
-  castHousing(k,cover,m.camCover,[[-.003,width+.008,len+.024,.025],[.004,width+.01,len+.026,.026],[.012,width,len+.018,.028],[.031,width*.93,len+.003,.031],[.044,width*.77,len-.016,.032],[.047,width*.68,len-.029,.028]],[0,0,0],low);
-  // Recessed ignition valley, mounting lands and a rolled perimeter replace
-  // the old constant-section prism. The gasket remains below the cover lip.
-  p.panel(cover,width*.22,.003,len*.8,m.dark,[0,.047,0],.012);
   for(let i=0;i<count;i++){
    const z=-len*.39+(count>1?i/(count-1):.5)*len*.78;
    castHousing(k,coils,m.dark,[[0,.029,.041,.007],[.004,.033,.044,.009],[.019,.028,.038,.008],[.023,.024,.034,.007]],[0,.046,z],low);k.box(coils,.015,.012,.025,m.coupler,width*.17,.053,z,.004);
-   for(const s of [-1,1]){p.lathe(cover,[[.009,0],[.011,.002],[.01,.007],[0,.007]],m.camCover,[s*(width*.5-.017),.023,z]);p.fastener(cover,[s*(width*.5-.017),.031,z],'y',.0055);}
    p.hose(wires,[[width*.18,.06,z],[width*.35,.061,z+.01],[width*.35,.048,len*.46]],.0038,m.hose,{clamps:false});
    if(!low){
     // Insulator ribs and the electrode gap remain visible when isolated.
@@ -75,9 +68,6 @@ export function buildEngine(ctx){
   for(let i=0;i<count;i++){const z=-len*.39+(count>1?i/(count-1):.5)*len*.78;p.sleeve(injectors,[width*.59,-.015,z],[width*.49,-.075,z],.008,m.cast,.003);p.collar(injectors,[width*.52,-.06,z],[-.2,-1,0],.009,.009,m.seal);k.box(injectors,.015,.013,.018,m.dark,width*.63,-.039,z,.003);}
   for(const z of [-len*.42,len*.42])p.collar(fittings,[width*.59,-.015,z],[0,0,1],.012,.014,m.chrome);
   if(!low)for(let i=0;i<count;i++){const z=-len*.39+(count>1?i/(count-1):.5)*len*.78;p.collar(injectors,[width*.57,-.025,z],[-.2,-1,0],.009,.004,m.coupler);p.sleeve(injectors,[width*.49,-.075,z],[width*.475,-.085,z],.004,m.chrome,.0015);k.pipe(fittings,[[width*.57,-.020,z-.010],[width*.66,-.020,z-.010],[width*.66,-.035,z+.010],[width*.57,-.035,z+.010]],.0018,m.chrome,12);}
-  p.lathe(cover,[[.025,0],[.027,.007],[.025,.016],[0,.016]],m.dark,[width*.23,.043,len*.26]);
-  p.stamp(cover,'APEX',[-width*.24,.048,-len*.13],width*.31,m.chrome,'y',Math.PI/2);
-  for(const s of [-1,1])k.pipe(cover,[[s*width*.28,.039,-len*.41],[s*width*.3,.046,-len*.33],[s*width*.3,.046,len*.33],[s*width*.28,.039,len*.41]],.002,m.chrome,20);
 
  }
  // Cylinder-wall bosses, core plugs and diagonal webs break up the cast faces.
@@ -135,6 +125,7 @@ export function buildEngine(ctx){
   for(const t of turboRoutes){const collector=inline?.22*.96:t.side*(flat?.4:.32)*.96;p.hose(exhaust,[[collector,bottom+.006,ez-len*.49],[collector,bottom+.055,t.inlet[2]-.05],t.inlet],.022,m.exhaust,{clamps:false});p.hose(exhaust,[t.outlet,[t.side*.22,bottom+.11,ez-len*.53],merge],.025,m.exhaust,{clamps:false});}
   if(!turboRoutes.length)for(const side of inline?[1]:[-1,1])p.hose(exhaust,[[side*(inline?.22:flat?.4:.32)*.96,bottom+.006,ez-len*.49],[side*.22,bottom+.10,ez-len*.58],merge],.025,m.exhaust,{clamps:false});
   p.hose(exhaust,[merge,[0,floor+.41,-L+.28],end],.029,m.exhaust,{clamps:false});p.collar(exhaust,[0,floor+.41,-L+.28],[0,0,1],.032,.014,m.weld);
+  exhaustMarker(ctx,exhaust,[end[0],end[1],end[2]-.055]);
   p.lathe(exhaust,[[.029,.06],[.034,.025],[.038,-.015],[.038,-.055],[.031,-.055],[.029,-.01],[.024,.04],[.029,.06]],m.exhaust,end,'z');
  }else{
  // Keep the rear exhaust above the curved diffuser, including the full length
@@ -145,7 +136,7 @@ export function buildEngine(ctx){
   const x=s*.43,ey=exhaustFloor(ez-.25)+.05,collector=inline?.22*.96:s*(flat?.4:.32)*.96;
   const route=turboRoutes.length?[[x,ey,ez-.25],[x,mufflerY,-L+.58]]:[[collector,bottom+.006,ez-len*.49],[x,ey,ez-.25],[x,mufflerY,-L+.58]];
   p.hose(exhaust,route,.027,m.exhaust,{clamps:false});p.flange(exhaust,route[0],[0,-.4,-1],.039);
-  const muffler=p.lathe(exhaust,[[0,-.16],[.055,-.16],[.069,-.135],[.069,.135],[.055,.16],[0,.16]],m.exhaust,[x,mufflerY,-L+.42],'z');muffler.scale.x=1.32;
+  buildMuffler(ctx,exhaust,s,[x,mufflerY,-L+.42]);
   for(const dz of [-.13,.13]){const band=k.ring(exhaust,.07,.004,m.weld,x,mufflerY,-L+.42+dz);band.scale.x=1.32;}
   k.rod(exhaust,[x,mufflerY+.055,-L+.41],[x+s*.08,mufflerY+.115,-L+.41],.008,m.chrome);k.box(exhaust,.03,.035,.05,m.rubber,x+s*.08,mufflerY+.12,-L+.41,.008);
  }
@@ -158,7 +149,7 @@ export function buildEngine(ctx){
   const from=[-(flat?.4:.32)*.96,bottom+.006,ez-len*.49],to=turboRoutes[0]?.inlet||[.43,exhaustFloor(ez-.25)+.05,ez-.25];p.hose(exhaust,[from,[0,bottom-.013,ez-len*.51],to],.024,m.exhaust,{clamps:false});
  }
  const tips={single:[.53],twin:[-.53,.53],quad:[-.65,-.48,.48,.65],center:[-.1,.1]}[c.exhaust];
- for(const x of tips){const y=Math.max(floor+.16,exhaustFloor(-L)+.075),s=x<0?-1:1;p.hose(exhaust,[[s*.43,mufflerY,-L+.26],[x,exhaustFloor(-L+.15)+.1,-L+.15],[x,y,-L-.005]],.027,m.exhaust,{clamps:false});p.lathe(exhaust,[[.031,.02],[.044,-.015],[.054,-.105],[.054,-.13],[.046,-.13],[.046,-.105],[.028,-.015],[.027,.02]],m.chrome,[x,y,-L],'z');p.sleeve(exhaust,[x,y,-L-.025],[x,y,-L-.117],.045,m.dark,.039);}
+ for(const [i,x] of tips.entries()){const tip=p.assembly(exhaust,'exhaust-tip-'+i,'배기 팁 · 이중 립 · 출구'),target=low?exhaust:tip;const y=Math.max(floor+.16,exhaustFloor(-L)+.075),s=x<0?-1:1;p.hose(exhaust,[[s*.43,mufflerY,-L+.26],[x,exhaustFloor(-L+.15)+.1,-L+.15],[x,y,-L-.005]],.027,m.exhaust,{clamps:false});exhaustMarker(ctx,exhaust,[x,y,-L-.13]);p.lathe(target,[[.031,.02],[.044,-.015],[.054,-.105],[.054,-.13],[.046,-.13],[.046,-.105],[.028,-.015],[.027,.02]],m.chrome,[x,y,-L],'z');p.sleeve(target,[x,y,-L-.025],[x,y,-L-.117],.045,m.dark,.039);const valve=p.assembly(tip,'exhaust-valve-'+i,'배기 플랩 · 회전축 · 스톱');if(!low){const flap=k.cyl(valve,.027,.002,m.cast,x,y,-L+.02,'z',18);flap.rotation.y=.95;k.rod(valve,[x-.032,y,-L+.02],[x+.032,y,-L+.02],.003,m.chrome);p.fastener(valve,[x+.033,y,-L+.02],'x',.005);}}
  }
  return {...packaging,core};
 }

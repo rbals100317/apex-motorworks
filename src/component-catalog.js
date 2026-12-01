@@ -1,6 +1,6 @@
 // Classification is independent of display order and mesh/material batching.
 const rules={
- engine:[['회전체 · 피스톤',/^(pistons-|piston-|connecting-rod-|rod-|crankshaft$|flywheel)/],['실린더 · 헤드',/^(cylinder-|cam-cover-|camshafts-|valvetrain-|valve-set-|valves-|guides-|springs-|retainers-|tappets-)/],['점화 · 연료',/^(ignition-|spark-|coil-|fuel-|injectors-)/],['타이밍 구동',/^timing-/],['흡기 · 과급',/^(intake|turbo-|accessory-)/],['윤활 · 주조체',/^(crankcase|oil-)/],['배기 · 차열',/^exhaust/],['보조 장치 · 배선',/^(engine-accessories|engine-sensors|engine-harness|alternator|starter)/]],
+ engine:[['회전체 · 피스톤',/^(pistons-|piston-|connecting-rod-|rod-|crankshaft$|flywheel)/],['실린더 · 헤드',/^(cylinder-|cam-|camshafts-|valvetrain-|valve-set-|valves-|guides-|springs-|retainers-|tappets-)/],['점화 · 연료',/^(ignition-|spark-|coil-|fuel-|injectors-)/],['타이밍 구동',/^timing-/],['흡기 · 과급',/^(intake|turbo-|accessory-)/],['윤활 · 주조체',/^(crankcase|oil-)/],['배기 · 차열',/^exhaust/],['보조 장치 · 배선',/^(engine-accessories|engine-sensors|engine-harness|alternator|starter)/]],
  wheels:[['타이어 · 림',/^(tire-|rim-|wheel-hardware-)/],['제동 장치',/^(rotor-|caliper-)/]],
  electric:[['배터리 · 고전압',/^(battery|hv-disconnect)/],['모터 · 전력 변환',/^(drive-motor-|motor-housing-|inverter-|hv-harness-)/]],
  cooling:[['열교환기',/^(radiator|intercooler|oil-cooler)/],['배관 · 순환',/^(coolant|charge)/]],

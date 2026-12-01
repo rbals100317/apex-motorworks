@@ -89,7 +89,7 @@ export function setCarView(car,{exploded=0,wireframe=false,open=false,cutaway=fa
  setRenderBatching(car,false);
  restoreComponentVisibility(car);
  const d=car.userData;
- car.traverse(g=>{if(!g.userData.detailBase)return;g.position.copy(g.userData.detailBase);const id=g.userData.detail.id;if(/^(pistons-|camshafts-|valvetrain-|timing-drive$|crankshaft$)/.test(id))g.visible=exploded>0||isolate==='engine';let lift=0;if(id.startsWith('cylinder-head-'))lift=.60;else if(id.startsWith('cylinder-block-'))lift=.24;else if(id.startsWith('camshafts-'))lift=.40;else if(id==='intake')lift=1.0;else if(id.startsWith('cam-cover-'))lift=.22;else if(id.startsWith('ignition-'))lift=.32;else if(id.startsWith('fuel-rail-'))lift=.12;else if(id.startsWith('valvetrain-'))lift=.07;else if(id==='crankshaft')lift=-.24;else if(id==='crankcase')lift=-.08;g.position.y+=exploded*lift;if(id==='timing-cover')g.position.z+=exploded*.25*(g.userData.releaseSign||1);if(id.startsWith('suspension-'))g.position.x+=(id.endsWith('left')?-1:1)*exploded*.7;});
+ car.traverse(g=>{if(!g.userData.detailBase)return;g.position.copy(g.userData.detailBase);const id=g.userData.detail.id;if(/^(pistons-|camshafts-|valvetrain-|oil-windage$|oil-pickup$|oil-pump$|oil-filter-element$|oil-filter-bypass$|exhaust-baffles-|timing-drive$|crankshaft$)/.test(id))g.visible=exploded>0||isolate==='engine';let lift=0;if(id.startsWith('cylinder-head-'))lift=.60;else if(id.startsWith('cylinder-block-'))lift=.24;else if(id.startsWith('camshafts-'))lift=.40;else if(id==='intake')lift=1.0;else if(id.startsWith('cam-cover-'))lift=.22;else if(id.startsWith('ignition-'))lift=.32;else if(id.startsWith('fuel-rail-'))lift=.12;else if(id.startsWith('valvetrain-'))lift=.07;else if(id==='crankshaft')lift=-.24;else if(id==='crankcase')lift=-.08;else if(id==='oil-pan')lift=-.28;g.position.y+=exploded*lift;if(id==='timing-cover')g.position.z+=exploded*.25*(g.userData.releaseSign||1);if(id.startsWith('suspension-'))g.position.x+=(id.endsWith('left')?-1:1)*exploded*.7;});
  for(const g of d.parts){g.position.copy(g.userData.base);g.rotation.copy(g.userData.baseRotation);const cat=g.userData.category;
   g.visible=isolate?cat===isolate:!(cutaway&&(cat==='body'||cat==='aero'));
   if(cat==='body')g.position.y+=exploded*2.8;else if(cat==='engine'){g.position.y+=exploded*1.15;g.position.z+=exploded*(d.layout.engineZ>0?.95:-.65);}else if(cat==='cooling'){g.position.y+=exploded*.75;g.position.z+=exploded*.85;}else if(cat==='interior'){g.position.y+=exploded*1.0;g.position.z+=exploded*.6;}else if(cat==='wheels')g.position.x+=Math.sign(g.userData.base.x)*exploded*1.35;else if(cat==='aero')g.position.y-=exploded*.8;else if(cat==='electric')g.position.y+=exploded*.5;else if(cat==='transmission')g.position.y-=exploded*.45;else if(cat==='suspension')g.position.y-=exploded*.22;
@@ -108,10 +108,10 @@ export function animateCar(car,s,dt){
  rig.pulleys?.forEach(p=>p.rotation.z=(p.rotation.z+s.rpm/60*Math.PI*2*dt)%(Math.PI*2));
  if(d.materials?.rearLamp)d.materials.rearLamp.emissiveIntensity=s.braking>.1?5:1.3;
  if(d.materials?.disc){d.materials.disc.emissive.set('#ff3b0a');d.materials.disc.emissiveIntensity=Math.max(0,(s.brakeTemp-520)/500)*.8;}
- if(d.config.activeAero&&d.wing)d.wing.rotation.x=-(s.braking>.1?30:Math.abs(s.steer)<.02&&s.speed>30?2:d.config.wingAngle)*Math.PI/180;
+ if(d.config.activeAero&&d.wing)d.wing.rotation.x=-(s.aeroOpen?2:d.config.wingAngle)*Math.PI/180;
 }
 export function disposeCar(car){
- const geometries=new Set(),materials=new Set(car.userData.ownedMaterials||[]),textures=new Set(car.userData.ownedTextures||[]);
+ const geometries=new Set(car.userData.retiredDamageGeometries||[]),materials=new Set(car.userData.ownedMaterials||[]),textures=new Set(car.userData.ownedTextures||[]);
  car.traverse(o=>{if(o.geometry)geometries.add(o.geometry);if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>materials.add(m));});
  geometries.forEach(g=>g.dispose());materials.forEach(m=>{for(const key of ['map','normalMap','roughnessMap','bumpMap','clearcoatRoughnessMap'])if(m[key])textures.add(m[key]);m.dispose();});textures.forEach(t=>t.dispose());
 }

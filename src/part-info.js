@@ -45,6 +45,23 @@ export function isolateComponent(car,id){
 }
 
 export function describeComponent(id,c){
+ if(id.startsWith('cam-shell-'))return ['열린 하부 · 일정한 외피 두께 · 둥근 어깨 · 관통 플러그 구멍'];
+ if(id.startsWith('cam-gasket-'))return ['헤드 접합면을 따르는 둘레 실링 · 플러그 웰 씰'];
+ if(id.startsWith('cam-hardware-'))return ['중공 볼트 보스 · 고무 그로밋 · 와셔·육각 체결부'];
+ if(id.startsWith('cam-wells-'))return ['커버 외피를 관통하는 중공 슬리브 · 점화 플러그 통로'];
+ if(id.startsWith('cam-baffle-'))return ['커버 안쪽 오일 분리실 · 엇갈린 미로 배플 · 배출구'];
+ if(id.startsWith('oil-filler-'))return ['관통 주입구 · 실링 O링 · 손잡이 캡'];
+ if(id==='oil-system')return ['오일 팬 → 스트레이너·픽업 → 오일 펌프 → 필터','정적 조립 구조이며 오일 유동 시뮬레이션은 아닙니다.'];
+ if(id==='oil-pan'||id==='oil-pan-shell')return ['실제 내부 공간 · 성형 섬프 · 보강 리브 · 플랜지'];
+ if(id==='oil-windage')return ['배출 슬롯 · 횡방향 안티 서지 배플 · 크랭크 하부 간격'];
+ if(id==='oil-pickup')return ['격자 스트레이너 · 굽은 흡입관 · 펌프 연결'];
+ if(id==='oil-pump'||id==='oil-pump-rotors')return ['편심 내측 로터 · 외측 링 로터 · 크랭크 구동 구멍'];
+ if(id==='oil-relief')return ['압력 릴리프 플런저 · 스프링 · 엔드 플러그'];
+ if(id==='oil-filter-element')return ['48개 주름 여과지 · 타공 지지 케이지 · 상하 엔드 캡'];
+ if(id==='oil-filter-bypass')return ['바이패스 팝핏 · 코일 스프링 · 고무 시트'];
+ if(id==='oil-filter')return [c.oilFilter==='cartridge'?'교환식 카트리지 · 육각 캡 · 리브 하우징':'스핀온 메탈 캔 · 체결 캡','하우징·실링·여과지·바이패스·입출구 어댑터를 따로 선택할 수 있어.'];
+ if(id==='timing-shell')return ['열린 후면 · 얇은 둘레 벽 · 전면 보강 리브'];
+ if(id==='timing-gasket')return ['체인 통로를 막지 않는 둘레 가스켓 · 크랭크 오일 씰'];
  if(id.startsWith('piston-unit-'))return ['크라운 → 링 → 핀 → 커넥팅 로드 → 분할 캡·베어링','하위 부품을 눌러 각 접합면을 살펴볼 수 있어.'];
  if(id.startsWith('piston-crown-'))return ['4개 밸브 릴리프 · 중공 스커트 · 3단 링 홈'];
  if(id.startsWith('piston-rings-'))return ['간극이 있는 압축 링 2단 · 오일 링 레일 2장','물결 형태 익스팬더와 서로 엇갈린 링 끝'];
@@ -62,7 +79,10 @@ export function describeComponent(id,c){
  if(id.startsWith('spark-plugs-'))return ['리브 절연체 · 육각 체결부 · 나사산 · 접지 전극'];
  const banks=c.engine[0]==='I'?1:c.engine==='W16'?4:2,valves=Number(c.engine.slice(1))/banks*4;
  if(id.startsWith('valvetrain-'))return [`뱅크당 ${valves}개 밸브 · 실린더당 흡기 2 / 배기 2`,'밸브 스템·가이드·스프링·리테이너·태핏을 따로 모델링했습니다.'];
- if(id.startsWith('cam-cover-'))return ['곡면 커버 · 가장자리 실링 · 볼트 장착부','분해 보기에서 헤드 위로 분리됩니다.'];
+ if(id.startsWith('exhaust-valve-'))return ['버터플라이 플랩 · 관통 축 · 외부 구동 스토퍼'];
+ if(id.startsWith('exhaust-baffles-'))return ['공명실 배플 3장 · 관통 보어 · 우회 포트','중앙 관통관과 외피를 나눠 검사합니다.'];
+ if(id.startsWith('exhaust-muffler-'))return ['중공 압연 외피 · 엔드 캡 · 용접 립','하위 부품에서 공명실과 관통관을 확인합니다.'];
+ if(id.startsWith('cam-cover-'))return [label(c,'engineCover')+' · 열린 안쪽 · 실제 벽 두께','가스켓·플러그 웰·오일 캡·체결부를 각각 검사합니다.'];
  if(id.startsWith('ignition-'))return ['실린더별 점화 코일 · 커넥터 · 배선 분기'];
  if(id.startsWith('fuel-rail-'))return ['중공 연료 레일 · 인젝터 · 실링 링 · 양단 피팅'];
  if(id==='timing-drive')return ['크랭크·캠축 중심에 맞춘 스프로킷','연결 링크·롤러 체인 · 가이드 · 텐셔너'];

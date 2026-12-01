@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {addTrackDetail,addCrashLabDetail} from './track-detail.js';
+import {buildCrashCourse} from './vehicle-damage.js';
 import circuitData from './data/circuits.json' with {type:'json'};
 export const TRACKS={
  circuit:{name:'APEX 테스트 서킷',en:'APEX TEST CIRCUIT',short:'APEX',length:0,width:16,theme:'park',description:'기본 테스트 · 연속 코너'},
@@ -6,12 +8,14 @@ export const TRACKS={
  nordschleife:{name:'뉘르부르크링 노르트슐라이페',en:'NÜRBURGRING NORDSCHLEIFE',short:'NORDSCHLEIFE',length:20832,width:10,theme:'forest',description:'고도 변화 · 연속 코너'},
  monza:{name:'몬자',en:'AUTODROMO NAZIONALE MONZA',short:'MONZA',length:5793,width:12,theme:'park',description:'고속 직선 · 시케인'},
  highway:{name:'무한 직선로',en:'ENDLESS HIGHWAY',short:'INFINITY',length:Infinity,width:24,theme:'desert',description:'끝없는 직선 · 최고속 · 내구 테스트'},
+ crashlab:{name:'파괴 테스트장',en:'CRASH TEST FACILITY',short:'CRASH LAB',length:0,width:64,theme:'industrial',description:'충돌 벽 · 타이어 장벽 · 브레이크어웨이 장애물'},
  skidpad:{name:'원형 테스트장',en:'DYNAMICS SKIDPAD',short:'SKIDPAD',length:0,width:280,theme:'park',description:'드리프트 · 접지력 테스트'}
 };
 const APEX=[[0,0,0],[0,0,270],[27,0,345],[100,0,368],[177,0,325],[180,0,247],[110,0,190],[110,0,120],[184,0,54],[162,0,-17],[73,0,-45],[0,0,-30]];
 export function createRoute(type){
  const data=circuitData[type],def=TRACKS[type]||TRACKS.circuit;
  if(type==='highway')return {type,length:Infinity,closed:false,samples:[],spawn:{x:0,y:0,z:0,yaw:0},at:d=>({x:0,y:0,z:d,yaw:0,nx:1,nz:0,s:d,grade:0}),nearest:(x,z)=>({x:0,y:0,z,nx:1,nz:0,yaw:0,distance:Math.abs(x),signed:x,s:z,index:0,road:Math.abs(x)<12,grade:0}),bounds:{minX:-12,maxX:12,minZ:-100,maxZ:100}};
+ if(type==='crashlab')return {type,length:0,closed:false,samples:[],spawn:{x:0,y:0,z:-110,yaw:0},at:d=>({x:0,y:0,z:d,nx:1,nz:0,yaw:0,s:d,grade:0}),nearest:(x,z)=>({x:0,y:0,z,nx:1,nz:0,yaw:0,s:z,signed:x,distance:Math.abs(x),road:Math.abs(x)<32&&Math.abs(z)<170,grade:0}),bounds:{minX:-32,maxX:32,minZ:-170,maxZ:170}};
  if(type==='skidpad')return {type,length:0,closed:false,samples:[],spawn:{x:0,y:0,z:-70,yaw:0},at:()=>({x:0,y:0,z:0,yaw:0}),nearest:(x,z)=>({x:0,y:0,z,nx:1,nz:0,yaw:0,distance:Math.max(0,Math.hypot(x,z)-137),s:0,index:0,road:Math.hypot(x,z)<140,grade:0}),bounds:{minX:-150,maxX:150,minZ:-150,maxZ:150}};
  const points=(data?data.points:APEX).map(p=>new THREE.Vector3(...p));
  const curve=new THREE.CatmullRomCurve3(points,true,'centripetal');curve.arcLengthDivisions=20000;curve.updateArcLengths();
@@ -23,9 +27,19 @@ export function createRoute(type){
  const cell=60,grid=new Map();const tag=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
  for(let i=0;i<count;i++){const p=samples[i],k=tag(p.x,p.z);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(i);}
  function at(distance){const s=((distance%length)+length)%length,f=s/length*count,i=Math.floor(f),a=samples[i],b=samples[(i+1)%count],t=f-i;const x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t,z=a.z+(b.z-a.z)*t;return {...a,x,y,z,s,index:i};}
- function nearest(x,z){let best=Infinity,result=null,candidates=[];const gx=Math.floor(x/cell),gz=Math.floor(z/cell);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)candidates.push(...(grid.get((gx+a)+','+(gz+b))||[]));if(!candidates.length)candidates=samples.map((_,i)=>i);
- for(const i of candidates){const a=samples[i],b=samples[(i+1)%count],dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1))),px=a.x+dx*t,pz=a.z+dz*t,d=(x-px)**2+(z-pz)**2;if(d<best){best=d;result={...a,x:px,z:pz,y:a.y+(b.y-a.y)*t,s:(i+t)/count*length,signed:(x-px)*a.nx+(z-pz)*a.nz};}}
- return {...result,distance:Math.sqrt(best),road:best<(def.width/2)**2};}
+ let cachedX=NaN,cachedZ=NaN,cachedNearest;
+ function nearest(x,z){
+  if(x===cachedX&&z===cachedZ)return cachedNearest;
+  let best=Infinity,winner=0,amount=0,px=0,pz=0,blend=0;
+  const gx=Math.floor(x/cell),gz=Math.floor(z/cell);
+  const inspect=i=>{const a=samples[i],b=samples[(i+1)%count],dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1))),qx=a.x+dx*t,qz=a.z+dz*t,d=(x-qx)**2+(z-qz)**2;if(d<best){best=d;winner=i;blend=t;px=qx;pz=qz;}};
+  // Visit existing cell arrays directly; allocate only the winning result.
+  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const ids=grid.get((gx+a)+','+(gz+b));if(ids){amount+=ids.length;for(const i of ids)inspect(i);}}
+  if(!amount)for(let i=0;i<count;i++)inspect(i);
+  const a=samples[winner],b=samples[(winner+1)%count];cachedX=x;cachedZ=z;
+  return cachedNearest={...a,x:px,z:pz,y:a.y+(b.y-a.y)*blend,s:(winner+blend)/count*length,signed:(x-px)*a.nx+(z-pz)*a.nz,distance:Math.sqrt(best),road:best<(def.width/2)**2};
+ }
+
  return {type,closed:true,length,samples,spawn:at(0),at,nearest,bounds,source:data};
 }
 const material=(color,roughness=.8)=>new THREE.MeshStandardMaterial({color,roughness});
@@ -41,11 +55,23 @@ function barriers(group,points,offset,mat){
 function curbs(group,points,halfWidth,red,white){
  const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9});
  for(let start=0;start<points.length-1;start+=96){const end=Math.min(points.length-1,start+96),v=[],colors=[],idx=[];
-  for(let i=start;i<end;i++)for(const side of [-1,1]){const color=Math.floor(i/4)%2?white.color:red.color,base=v.length/3,a=side<0?-halfWidth-.7:halfWidth,b=a+.7;for(const p of [points[i],points[i+1]])for(const off of [a,b]){v.push(p.x+p.nx*off,p.y+.04,p.z+p.nz*off);colors.push(color.r,color.g,color.b);}idx.push(base,base+2,base+1,base+1,base+2,base+3);}
-  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();const m=new THREE.Mesh(geo,mat);m.renderOrder=-17;m.receiveShadow=true;group.add(m);
+  for(let i=start;i<end;i++)for(const side of [-1,1]){
+   const color=i%2?white.color:red.color;
+   // A sloped inner face, raised rib and tapered outer edge.
+   const profile=side<0?[[-halfWidth-.7,.008],[-halfWidth-.55,.07],[-halfWidth-.12,.04],[-halfWidth,.012]]:[[halfWidth,.012],[halfWidth+.12,.04],[halfWidth+.55,.07],[halfWidth+.7,.008]];
+   for(let j=0;j<profile.length-1;j++){const base=v.length/3;for(const p of [points[i],points[i+1]])for(const [off,h]of [profile[j],profile[j+1]]){v.push(p.x+p.nx*off,p.y+h,p.z+p.nz*off);colors.push(color.r,color.g,color.b);}idx.push(base,base+2,base+1,base+1,base+2,base+3);}
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,mat);mesh.name='Raised kerb profile';mesh.renderOrder=-17;mesh.receiveShadow=true;group.add(mesh);
  }
 }
-export function makeTrack(type='circuit',wet=false,low=false){
+export function trackSurface(route,halfWidth,x,z){
+ const n=route.nearest(x,z),d=n.distance;
+ const surface=n.road?'road':route.closed&&d<halfWidth+.7?'kerb':route.closed&&d<halfWidth+3.35?'runoff':'grass';
+ let kerbHeight=0;if(surface==='kerb'){const u=(d-halfWidth)/.7;kerbHeight=u<.17?.012+u/.17*.028:u<.79?.04+(u-.17)/.62*.03:.07-(u-.79)/.21*.062;}
+ return {...n,surface,kerbHeight};
+}
+
+export function makeTrack(type='circuit',wet=false,low=false,crashPreset='mixed'){
  const route=createRoute(type),def=TRACKS[type],group=new THREE.Group(),halfWidth=def.width/2;
  const asphalt=material(wet?'#343f49':'#353b40',wet?.27:.95),white=material('#e4e5dd'),red=material(type==='yas'?'#48b3bb':'#b94c41'),barrier=material('#a1a6a5',.5),green=material(type==='yas'?'#b7a981':type==='highway'?'#8f8366':'#526447');
  let minY=route.samples.length?Math.min(...route.samples.map(p=>p.y))-30:-.2;
@@ -70,6 +96,7 @@ export function makeTrack(type='circuit',wet=false,low=false){
    for(let i=0;i<8;i++){box(start,8,2,24,white,-100-(i%2)*30,1,-100-i*26);box(start,4,2,10,material('#d3d9d6'),-100-(i%2)*30,3,-100-i*26);}
    const hotel=new THREE.Mesh(new THREE.SphereGeometry(1,24,12),new THREE.MeshPhysicalMaterial({color:'#829ba8',metalness:.5,roughness:.3,wireframe:true}));hotel.scale.set(58,23,90);hotel.position.set(-65,15,-290);start.add(hotel);
   }
+  addTrackDetail(group,route,def,low);
   // Trackside forest/park trees follow the actual centreline corridor.
   const amount=low?140:type==='nordschleife'?1100:500,dummy=new THREE.Object3D(),trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.25,.4,4,5),material('#5a5144'),amount),crowns=new THREE.InstancedMesh(new THREE.ConeGeometry(type==='yas'?2:3.4,type==='yas'?5:11,7),material(type==='yas'?'#65734d':'#284c3b'),amount);
   let seed=42;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
@@ -83,8 +110,14 @@ export function makeTrack(type='circuit',wet=false,low=false){
   for(let i=-80;i<80;i++)for(const side of [-1,1])box(moving,.15,.015,7,white,side*4,.012,i*20);
   for(let i=-15;i<16;i++)for(const side of [-1,1]){box(moving,.18,8,.18,barrier,side*16,4,i*100);box(moving,3,.12,.4,white,side*15,8,i*100);}
   route.update=z=>{moving.position.z=Math.floor(z/200)*200;floor.position.z=moving.position.z;};
+ }else if(type==='crashlab'){
+  floor.position.y=-.2;box(group,64,.06,340,asphalt,0,-.03,0);
+  addCrashLabDetail(group);
+  route.crashCourse=buildCrashCourse(group,crashPreset);
+  for(const x of [-24,-8,8,24])box(group,.12,.016,320,white,x,.018,0);
  }else{
   floor.position.y=-.2;const disk=new THREE.Mesh(new THREE.CircleGeometry(140,96),asphalt);disk.rotation.x=-Math.PI/2;disk.receiveShadow=true;disk.position.y=.01;disk.renderOrder=-20;group.add(disk);for(const r of [25,50,90,135]){const ring=new THREE.Mesh(new THREE.RingGeometry(r-.1,r+.1,96),white);ring.rotation.x=-Math.PI/2;ring.position.y=.022;ring.renderOrder=-18;group.add(ring);}
  }
- return {...route,group,halfWidth,definition:def};
+ if(type!=='crashlab')group.traverse(o=>{if(o!==group&&!o.userData.endless){o.updateMatrix();o.matrixAutoUpdate=false;}});
+ return {...route,group,halfWidth,definition:def,surfaceAt:(x,z)=>trackSurface(route,halfWidth,x,z)};
 }

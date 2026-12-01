@@ -7,7 +7,7 @@ export function windResult(c,speed=200,yaw=0){
  const p=calculate(c),v=clamp(Number(speed)||0,0,400)/3.6,a=clamp(Number(yaw)||0,-30,30)*Math.PI/180,q=.5*1.225*v*v;
  const sideArea=c.length*(.76+c.roofHeight)*.56,area=p.area*Math.cos(a)+sideArea*Math.abs(Math.sin(a))*.35;
  const cd=p.cd+.28*Math.sin(a)**2,cl=p.cl*Math.cos(a)**2,drag=q*area*cd,downforce=q*area*cl/9.81;
- const front=clamp(.40+(c.splitter-8)*.006+c.canards*.018-(c.wing==='none'?0:.065+c.wingAngle*.002),.24,.63);
+ const front=p.aeroFront;
  return{speed:v*3.6,yaw:a*180/Math.PI,q,area,cd,cl,drag,downforce,power:drag*v/1000,front,frontLoad:downforce*front,rearLoad:downforce*(1-front)};
 }
 

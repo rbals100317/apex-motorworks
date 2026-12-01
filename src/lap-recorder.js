@@ -1,5 +1,5 @@
 import {sanitizeConfig} from './config.js';
-const VERSION=4,MAX_FRAMES=3600;
+const VERSION=5,MAX_FRAMES=3600;
 const safeRead=(storage,key)=>{try{return JSON.parse(storage?.getItem(key)||'null');}catch{return null;}};
 export const recordKey=c=>`apex-lap-v${VERSION}-${c.track}-${c.weather}`;
 export function validRecord(r){return !!(r&&r.version===VERSION&&r.config&&typeof r.config==='object'&&!Array.isArray(r.config)&&Number.isFinite(r.time)&&r.time>5&&r.time<7200&&Array.isArray(r.sectors)&&r.sectors.length===3&&r.sectors.every(t=>Number.isFinite(t)&&t>0)&&Math.abs(r.sectors.reduce((a,b)=>a+b,0)-r.time)<.02&&Array.isArray(r.frames)&&r.frames.length>=2&&r.frames.length<=MAX_FRAMES&&r.frames[0]?.[0]===0&&Math.abs((r.frames.at(-1)?.[0]??Infinity)-r.time)<.01&&r.frames.every((f,i)=>Array.isArray(f)&&f.length===8&&f.every(Number.isFinite)&&f[0]>=0&&f[0]<=r.time+.001&&f[7]>=0&&(!i||(f[0]>r.frames[i-1][0]&&f[7]>=r.frames[i-1][7]))));}

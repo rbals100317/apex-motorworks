@@ -1,3 +1,4 @@
+import {buildOilFilter} from './oil-filter-model.js';
 import {serviceRoute} from './service-routing.js';
 import * as THREE from 'three';
 import {precisionKit} from './precision-kit.js';
@@ -84,11 +85,10 @@ export function buildServiceSystems(ctx,engine){
  p.lathe(aux,[[0,-.06],[.035,-.06],[.042,-.048],[.042,.042],[.031,.065],[0,.065]],m.darkMetal,[sx,sy,sz],'z');
  for(const side of [-1,1])p.annulus(aux,.042,.03,.009,m.cast,[sx,sy,sz+side*.041]);
  k.cyl(aux,.021,.07,m.cast,sx-.034,sy+.028,sz+.01,'z');p.fastener(aux,[sx-.04,sy+.027,sz+.05],'z',.006,m.copper);
- aux=p.assembly(accessories,'oil-filter','오일 필터 · 플랜지 · 유로');
  const filter=[-ew*.5-.065,bottom+.13,ez-len*.21];
- p.lathe(aux,[[0,-.045],[.038,-.045],[.041,-.036],[.041,.035],[.035,.049],[0,.049]],m.dark,filter,'y');p.annulus(aux,.044,.03,.009,m.chrome,[filter[0],filter[1]-.043,filter[2]],'y');
- p.stamp(aux,'OIL',[filter[0],filter[1]+.051,filter[2]],.04,m.chrome,'y');
- p.hose(aux,[[filter[0],filter[1]-.034,filter[2]],[filter[0]+.035,bottom+.04,filter[2]],[0,bottom+.02,ez]],.009,m.cast,{clamps:false});
+ aux=buildOilFilter(ctx,accessories,filter);
+ const filterFeed=p.assembly(aux,'oil-filter-feed','필터 어댑터 · 엔진 오일 유로');
+ p.hose(filterFeed,[[0,-.047,0],[.035,bottom+.04-filter[1],0],[-filter[0],bottom+.02-filter[1],ez-filter[2]]],.009,m.cast,{clamps:false});
  aux=accessories;
  const dip=[ew*.5+.023,bottom+.05,ez-len*.31];p.hose(aux,[dip,[dip[0]+.027,top-.04,dip[2]],[dip[0]+.04,top-.035,dip[2]+.025]],.0035,m.chrome,{clamps:false});k.ring(aux,.012,.003,m.damper,dip[0]+.04,top-.021,dip[2]+.025,'z');
  const shields=p.assembly(core,'exhaust-shields','배기 열 차폐판 · 스탠드오프');

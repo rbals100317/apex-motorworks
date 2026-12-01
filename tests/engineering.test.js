@@ -16,10 +16,10 @@ test('bench exposes slower wet-slick braking and never fabricates an unreachable
  const slow=runBench(config({powertrain:'ev',motorPower:40,battery:100,body:'suv',material:'steel',panelMaterial:'steel'}));assert.equal(slow.zero200,null);assert(slow.topSpeed<200);
  assert(!benchCSV(slow).includes('NaN'));assert(!benchCSV(slow).includes('null'));
 });
-test('electric benchmark ignores combustion settings and flags extreme thermal failure',()=>{
+test('electric benchmark ignores combustion settings and shows gradual thermal stress',()=>{
  const a=runBench(config({powertrain:'ev',engine:'I3',displacement:1,aspiration:'na'})),b=runBench(config({powertrain:'ev',engine:'W16',displacement:8,aspiration:'quad',boost:2}));
  for(const key of ['zero100','zero200','brakeDistance','topSpeed','temp'])assert.equal(a[key],b[key]);assert(a.batteryUsed>0);assert(a.power.every(p=>p.hp===0));
- const hot=runBench(config({powertrain:'ice',engine:'W16',displacement:8,aspiration:'quad',boost:2,radiator:1,radiatorCore:'single',duct:10,fan:false,oilCooler:false}));assert(hot.failed);
+ const hot=runBench(config({powertrain:'ice',engine:'W16',displacement:8,aspiration:'quad',boost:2,radiator:1,radiatorCore:'single',duct:10,fan:false,oilCooler:false}));assert(!hot.failed);assert(hot.temp>105&&hot.temp<125);
 });
 test('engine curve has finite torque near idle and reaches rated power at its peak',()=>{
  const c=config({powertrain:'ice',engine:'I4',displacement:2,aspiration:'na'}),p=calculate(c);
