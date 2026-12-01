@@ -17,6 +17,7 @@ export function sweepObstacle(from,to,obstacle,c,yaw){
 }
 export function registerImpact(s,c,normal,hardness=1){
  const inward=-(s.vx*normal.x+s.vz*normal.z);if(inward<=.5)return 0;
+ s.impactVelocity={x:s.vx,z:s.vz};s.impactNormal={x:normal.x,z:normal.z};
  const loss=hardness>.8?1.08:.42+hardness*.50;
  s.vx+=normal.x*inward*loss;s.vz+=normal.z*inward*loss;
  const f=normal.x*Math.sin(s.yaw)+normal.z*Math.cos(s.yaw),r=normal.x*Math.cos(s.yaw)-normal.z*Math.sin(s.yaw);

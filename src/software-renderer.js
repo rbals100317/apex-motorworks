@@ -79,7 +79,7 @@ export class SoftwareRenderer{
   }
   function addMesh(o,wm){if(o.userData.skipSoftware)return;const geo=o.geometry,pos=geo.attributes.position;if(!pos)return;mv.multiplyMatrices(view,wm);normalMatrix.getNormalMatrix(mv);const a=mv.elements,nm=normalMatrix.elements;
    if(!geo.boundingSphere)geo.computeBoundingSphere();const bs=geo.boundingSphere,center=transform(bs.center.x,bs.center.y,bs.center.z,a),radius=bs.radius*wm.getMaxScaleOnAxis();
-   if(center[2]-radius>-near||center[2]+radius<-far||Math.abs(center[0])*proj[0]>-center[2]+radius*Math.sqrt(1+proj[0]*proj[0])||Math.abs(center[1])*proj[5]>-center[2]+radius*Math.sqrt(1+proj[5]*proj[5])||radius/Math.max(1,-center[2])*sy<1)return;
+   if(center[2]-radius>-near||center[2]+radius<-far||Math.abs(center[0])*proj[0]>-center[2]+radius*Math.sqrt(1+proj[0]*proj[0])||Math.abs(center[1])*proj[5]>-center[2]+radius*Math.sqrt(1+proj[5]*proj[5])||radius/Math.max(near,-center[2])*sy<1)return;
    if(occluded(geo,a)){info.occluded++;return;}
    if(o.userData.effectParticle){if(center[2]>=-near)return;particles.push({x:w/2+center[0]/-center[2]*sx,y:h/2-center[1]/-center[2]*sy,z:-center[2],rx:Math.hypot(a[0],a[1],a[2])*sx/-center[2],ry:Math.hypot(a[4],a[5],a[6])*sy/-center[2],mat:o.material});return;}
    const mats=Array.isArray(o.material)?o.material:[o.material],normalAttr=geo.attributes.normal,colorAttr=geo.attributes.color,ix=geo.index?.array,count=ix?ix.length:pos.count,isSingle=mats.length===1;let gi=0;const singleData=isSingle?materialData(mats[0]):null;

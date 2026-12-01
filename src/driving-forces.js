@@ -1,13 +1,13 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const aeroBalance=c=>clamp(.40+(c.splitter-8)*.006+c.canards*.018-(c.wing==='none'?0:.065+c.wingAngle*.002),.24,.63);
-export function aeroForces(c,p,speed,steer=0,braking=0){
+export function aeroForces(c,p,speed,steer=0,braking=0,damage={}){
  const q=.5*1.225*speed*speed,base=q*p.area*p.cl;
- const open=c.activeAero&&c.wing!=='none'&&speed>30&&Math.abs(steer)<.015&&braking<.1;
- const front=base*p.aeroFront,rear=base*(1-p.aeroFront)*(open?.55:1);
- return {front,rear,downforce:front+rear,drag:q*p.area*p.cd*(open?.86:1),open};
+ const open=c.activeAero&&c.wing!=='none'&&!(damage.rear>0)&&speed>30&&Math.abs(steer)<.015&&braking<.1;
+ const front=base*p.aeroFront*(1-clamp(damage.front||0,0,.85)),rear=base*(1-p.aeroFront)*(open?.55:1)*(1-clamp(damage.rear||0,0,.85));
+ return {front,rear,downforce:front+rear,drag:q*p.area*p.cd*(open?.86:1)*(1+clamp(damage.drag||0,0,.3)),open};
 }
-export function axleLoads(c,p,speed,gLong=0,steer=0,braking=0){
- const aero=aeroForces(c,p,speed,steer,braking),weight=p.mass*9.81;
+export function axleLoads(c,p,speed,gLong=0,steer=0,braking=0,damage={}){
+ const aero=aeroForces(c,p,speed,steer,braking,damage),weight=p.mass*9.81;
  const height=.28+c.rideHeight/100+c.roofHeight*.16;
  const transfer=clamp(gLong,-2,2)*weight*height/c.wheelbase;
  const front=clamp(weight*p.frontWeight-transfer,weight*.08,weight*.92)+aero.front;

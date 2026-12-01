@@ -36,6 +36,15 @@ export function setRenderBatching(car,enabled){
  state.enabled=enabled;
 }
 
+// Rebuild only when topology changes (for example, a bumper breaks away).
+// Materials belong to the source vehicle and must not be disposed here.
+export function invalidateCarRender(car){
+ const state=car.userData.renderBatches;if(!state)return false;
+ setRenderBatching(car,false);
+ for(const batch of state.batches){batch.removeFromParent();batch.geometry.dispose();}
+ delete car.userData.renderBatches;return true;
+}
+
 export function renderStats(root){
  let calls=0,triangles=0;root.traverseVisible(o=>{if(!o.isMesh)return;const instances=o.isInstancedMesh?o.count:1;calls+=Array.isArray(o.material)?o.geometry.groups.length:1;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*instances;});return{calls,triangles};
 }

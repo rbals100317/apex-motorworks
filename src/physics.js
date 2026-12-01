@@ -52,7 +52,7 @@ export function enginePowerAtRpm(c,p,rpm){
 }
 export function tireCondition(c,temp,wear=0){const optimum={comfort:45,sport:65,semi:85,slick:95,wet:55,offroad:50,intermediate:65}[c.tire]||65;const cold=Math.max(0,optimum-temp)/optimum,hot=Math.max(0,temp-optimum-25)/85;return clamp(1-cold*.16-hot*.24-clamp(wear,0,1)*.3,.46,1);}
 export function brakeEfficiency(c,temp){const fadeAt={steel:600,ceramic:800,carbon:900}[c.brakeMaterial]||600;return clamp(1-Math.max(0,temp-fadeAt)*.0008,.42,1);}
-export function createState(){return {x:0,z:0,yaw:0,vx:0,vz:0,speed:0,yawRate:0,steer:0,rpm:900,gear:1,temp:78,battery:100,damage:0,slip:0,distance:0,throttle:0,braking:0,tcsActive:false,absActive:false,escActive:false,elapsed:0,zeroStart:null,zeroTime:null,topSpeed:0,brakeStart:null,brakeDistance:null,shiftTimer:0,tireTemp:32,tireWear:0,gripFactor:1,brakeFade:1,brakeTemp:35,thermalStage:'normal',thermalStress:0,fireTimer:0,exploded:false,explosionAge:0,gLong:0,gLat:0,driftScore:0,downforce:0,frontLoad:0,rearLoad:0,frontGripUse:0,rearGripUse:0,heatRate:0,impactCount:0,impactSeverity:0,damageZones:{front:0,rear:0,left:0,right:0}};}
+export function createState(){return {x:0,z:0,yaw:0,vx:0,vz:0,speed:0,yawRate:0,steer:0,rpm:900,gear:1,temp:78,battery:100,damage:0,slip:0,distance:0,throttle:0,braking:0,tcsActive:false,absActive:false,escActive:false,elapsed:0,zeroStart:null,zeroTime:null,topSpeed:0,brakeStart:null,brakeDistance:null,shiftTimer:0,tireTemp:32,tireWear:0,gripFactor:1,brakeFade:1,brakeTemp:35,thermalStage:'normal',thermalStress:0,fireTimer:0,exploded:false,explosionAge:0,gLong:0,gLat:0,driftScore:0,downforce:0,frontLoad:0,rearLoad:0,frontGripUse:0,rearGripUse:0,heatRate:0,impactCount:0,impactSeverity:0,detachedParts:0,aeroDamage:{front:0,rear:0,drag:0},damageZones:{front:0,rear:0,left:0,right:0}};}
 export function stepVehicle(s,input,c,p,dt,surface='road'){
  let remain=clamp(dt,0,.0334);while(remain>1e-8){const step=Math.min(remain,1/120);integrateVehicle(s,input,c,p,step,surface);remain-=step;}return s;
 }
@@ -67,7 +67,7 @@ function integrateVehicle(s,input,c,p,dt,surface){
  s.gripFactor=tireCondition(c,s.tireTemp,s.tireWear);s.brakeFade=brakeEfficiency(c,s.brakeTemp);
  const roadFactor=surfaceGrip(surface,wet)*(surface==='grass'&&c.tire==='offroad'?1.75:1);
  const mu=p.grip*s.gripFactor*roadFactor*(wet?({slick:.39,semi:.65,wet:.95,offroad:.77,sport:.75,comfort:.78,intermediate:.88}[c.tire]):1);
- const loads=axleLoads(c,p,absV,s.gLong,s.steer,braking),frontLimit=mu*loads.frontGrip,rearLimit=mu*loads.rearGrip;
+ const loads=axleLoads(c,p,absV,s.gLong,s.steer,braking,s.aeroDamage),frontLimit=mu*loads.frontGrip,rearLimit=mu*loads.rearGrip;
  s.downforce=loads.downforce/9.81;s.frontLoad=loads.front/9.81;s.rearLoad=loads.rear/9.81;s.aeroOpen=loads.open;
  s.gear=clamp(s.gear,1,c.gears);s.shiftTimer=Math.max(0,s.shiftTimer-dt);
  const wheelRpm=absV/(2*Math.PI*p.radius)*60;
