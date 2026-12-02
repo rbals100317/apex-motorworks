@@ -29,6 +29,11 @@ export function createRoute(type){
  for(let i=0;i<count;i++){const t=i/count,p=curve.getPointAt(t),v=curve.getTangentAt(t),h=Math.hypot(v.x,v.z);const q={x:p.x,y:p.y,z:p.z,nx:v.z/h,nz:-v.x/h,yaw:Math.atan2(v.x,v.z),grade:v.y/h,s:i/count*length,index:i};samples.push(q);bounds.minX=Math.min(bounds.minX,p.x);bounds.maxX=Math.max(bounds.maxX,p.x);bounds.minZ=Math.min(bounds.minZ,p.z);bounds.maxZ=Math.max(bounds.maxZ,p.z);}
  const cell=60,grid=new Map();const tag=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
  for(let i=0;i<count;i++){const p=samples[i],k=tag(p.x,p.z);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(i);}
+ // AI look-ahead only needs heading. Precompute the short angular arc once,
+ // preserving the exact full-frame interpolation without allocating poses.
+ const yawSteps=new Float64Array(count);
+ for(let i=0;i<count;i++){const d=samples[(i+1)%count].yaw-samples[i].yaw;yawSteps[i]=Math.atan2(Math.sin(d),Math.cos(d));}
+ function headingAt(distance){const s=((distance%length)+length)%length,f=s/length*count,i=Math.floor(f);return samples[i].yaw+yawSteps[i]*(f-i);}
  function at(distance){const s=((distance%length)+length)%length,f=s/length*count,i=Math.floor(f),a=samples[i],b=samples[(i+1)%count],t=f-i;const x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t,z=a.z+(b.z-a.z)*t;return {...a,...interpolateFrame(a,b,t),x,y,z,s,index:i};}
  let cachedX=NaN,cachedZ=NaN,cachedNearest;
  function nearest(x,z){
@@ -44,7 +49,7 @@ export function createRoute(type){
   return cachedNearest={...a,...frame,x:px,z:pz,y:a.y+(b.y-a.y)*blend,s:(winner+blend)/count*length,signed:(x-px)*frame.nx+(z-pz)*frame.nz,distance:Math.sqrt(best),road:best<(def.width/2)**2};
  }
 
- return {type,closed:true,length,samples,spawn:at(0),at,nearest,bounds,source:data};
+ return {type,closed:true,length,samples,spawn:at(0),at,headingAt,nearest,bounds,source:data};
 }
 const material=(color,roughness=.8)=>new THREE.MeshStandardMaterial({color,roughness});
 function box(g,w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;g.add(o);return o;}

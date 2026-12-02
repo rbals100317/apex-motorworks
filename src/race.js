@@ -1,5 +1,6 @@
 import {clamp} from './physics.js';
 const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const lookAhead=[15,30,60,110,180];
 export const AI_LEVELS={rookie:{label:'루키',pace:.78},club:{label:'클럽',pace:.93},expert:{label:'엑스퍼트',pace:1.06}};
 export function advanceProgress(progress,s,length,maxStep,onRoad=true){
  const previous=progress.lastS;let delta=s-previous;if(delta>length/2)delta-=length;if(delta< -length/2)delta+=length;
@@ -42,13 +43,13 @@ export class RaceSession{
   }
   if(this.active){const wet=this.config.weather==='wet'?.72:1;
    for(const b of this.bots){if(b.finished!==null)continue;let target=Math.min(this.stats.top/3.6*.9,85)*b.skill;
-    for(const d of [15,30,60,110,180]){const q=this.track.at(b.distance+d),prev=this.track.at(b.distance+d-12),curvature=Math.abs(angle(q.yaw-prev.yaw))/12;
+    for(const d of lookAhead){const heading=this.track.headingAt,q=heading?heading(b.distance+d):this.track.at(b.distance+d).yaw,prev=heading?heading(b.distance+d-12):this.track.at(b.distance+d-12).yaw,curvature=Math.abs(angle(q-prev))/12;
      const corner=clamp(Math.sqrt(this.stats.grip*wet*9.81*.65/Math.max(.0003,curvature)),9,95)*b.skill,safe=Math.sqrt(corner*corner+2*this.stats.grip*wet*8*Math.max(0,d-15));target=Math.min(target,safe);
     }
-    const traffic=[...this.bots.filter(o=>o!==b),{distance:this.player.distance,speed:Math.abs(s.speed),lane:nearest.signed||0}];
-    const leader=traffic.filter(o=>o.distance>b.distance&&o.distance-b.distance<26&&Math.abs((o.lane||0)-b.lane)<2.1).sort((a,c)=>a.distance-c.distance)[0];
+    let leader=null;const player=this.trafficPlayer??={distance:0,speed:0,lane:0};player.distance=this.player.distance;player.speed=Math.abs(s.speed);player.lane=nearest.signed||0;
+    for(let i=0;i<=this.bots.length;i++){const o=this.bots[i]||player;if(o!==b&&o.distance>b.distance&&o.distance-b.distance<26&&Math.abs((o.lane||0)-b.lane)<2.1&&(!leader||o.distance<leader.distance))leader=o;}
     if(leader){if(!b.passSide)b.passSide=b.lane>=0?-1:1;const lane=b.passSide*Math.min(2.3,(this.track.halfWidth||5)*.45);
-     const blocked=traffic.some(o=>Math.abs(o.distance-b.distance)<13&&Math.abs(o.lane-lane)<1.7);
+     let blocked=false;for(let i=0;i<=this.bots.length;i++){const o=this.bots[i]||player;if(o!==b&&Math.abs(o.distance-b.distance)<13&&Math.abs(o.lane-lane)<1.7){blocked=true;break;}}
      if(blocked)target=Math.min(target,Math.max(2,leader.speed+(leader.distance-b.distance-11)*.65));
      else b.lane+=(lane-b.lane)*Math.min(1,dt*.8);
     }else {b.passSide=0;b.lane+=(b.homeLane-b.lane)*Math.min(1,dt*.3);}
@@ -58,5 +59,5 @@ export class RaceSession{
    if(this.player.laps>=this.config.raceLaps)this.finish={time:this.time,position:1+this.bots.filter(b=>b.finished!==null).length};
   }
  }
- standings(){return [...this.bots.map(b=>({...b,player:false})),{name:'YOU',distance:(this.player.laps||0)*this.track.length+this.player.lastS,finished:this.finish?.time??null,player:true,color:'#ff7845'}].sort((a,b)=>(a.finished!==null&&b.finished!==null?a.finished-b.finished:a.finished!==null?-1:b.finished!==null?1:b.distance-a.distance));}
+ standings(){const distance=Math.min(this.player.distance,(this.player.laps||0)*this.track.length+this.player.lastS);return [...this.bots.map(b=>({...b,player:false})),{name:'YOU',distance,finished:this.finish?.time??null,player:true,color:'#ff7845'}].sort((a,b)=>(a.finished!==null&&b.finished!==null?a.finished-b.finished:a.finished!==null?-1:b.finished!==null?1:b.distance-a.distance));}
 }
