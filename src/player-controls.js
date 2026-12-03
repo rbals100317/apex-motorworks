@@ -25,7 +25,10 @@ export class PlayerControls{
   const wet=c.weather==='wet',mu=p.grip*(s.gripFactor||1)*surfaceGrip(surface,wet)*(surface==='grass'&&c.tire==='offroad'?1.75:1)*(wet?(wetGrip[c.tire]||.7):1);
   // Reserve tyre capacity for acceleration/braking; aero still increases the
   // usable steering range, and worn tyres / wet grass reduce it.
-  const lateralBudget=mu*9.81*(1+(s.downforce||0)/p.mass)*(c.tire==='drag'?.72:1)*.78;
+  // Anticipate the brake press before load shifts off the rear axle. Let the
+  // steering range return gradually with brake release instead of snapping.
+  const brakeReserve=handbrake?1:1-.28*Math.max(brake&&!this.reverse?1:0,s.braking||0);
+  const lateralBudget=mu*9.81*(1+(s.downforce||0)/p.mass)*(c.tire==='drag'?.72:1)*.78*brakeReserve;
   // Tyre compliance needs slightly more lock than the no-slip bicycle angle.
   const angleLimit=Math.min(baseAngle,Math.atan(lateralBudget*c.wheelbase/Math.max(1,absV*absV))*1.3);
   let angle=this.steer*(handbrake||speed<0?baseAngle:angleLimit);

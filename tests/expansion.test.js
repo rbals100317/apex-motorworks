@@ -44,7 +44,9 @@ test('cooling before sustained heat damage prevents ignition',()=>{
 });
 test('overheating can arise from driving an undercooled high-power build',()=>{
  const c=config({powertrain:'ice',engine:'W16',displacement:8,aspiration:'quad',boost:2,radiator:1,radiatorCore:'single',duct:10,fan:false,oilCooler:false}),p=calculate(c),s=createState();
- for(let i=0;i<120*240&&!s.exploded;i++)stepVehicle(s,{gas:true},c,p,1/120);
+ // Allow five minutes: improved driveline efficiency reduces heat at the
+ // rev-limited terminal speed, but cannot make inadequate cooling safe.
+ for(let i=0;i<120*300&&!s.exploded;i++)stepVehicle(s,{gas:true},c,p,1/120);
  assert(s.exploded,'an extreme build should trigger the game failure sequence under sustained load');
 });
 test('smoke, tyre marks and explosion effects stay within their memory budget',()=>{

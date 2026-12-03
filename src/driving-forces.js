@@ -1,4 +1,11 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+export const DRIVELINE_EFFICIENCY=.90;
+// TCS and ABS reserve the lateral part of the friction circle. The small
+// remaining longitudinal budget keeps a saturated tyre from losing all drive.
+export function cornerTraction(limit,lateral){
+ const used=Math.min(Math.abs(lateral),limit*.995);
+ return Math.sqrt(Math.max(0,limit*limit-used*used));
+}
 export const aeroBalance=c=>clamp(.40+(c.splitter-8)*.006+c.canards*.018-(c.wing==='none'?0:.065+c.wingAngle*.002),.24,.63);
 export function aeroForces(c,p,speed,steer=0,braking=0,damage={}){
  const q=.5*1.225*speed*speed,base=q*p.area*p.cl;
@@ -29,10 +36,10 @@ export function driveDemand(c,p,s,v,enginePower){
  const speed=Math.abs(v),ratio=p.ratios[s.gear-1]*c.finalDrive;
  const iceRpm=Math.max(900,s.rpm),iceTorque=enginePower*745.7/(iceRpm*Math.PI/30);
  const ice=s.rpm>c.redline*1.015?0:Math.min(iceTorque*ratio/p.radius,enginePower*745.7/Math.max(1,speed));
- const electric=s.battery>0?p.electricHp*745.7/Math.max(30,speed):0;
+ const electric=s.battery>0?p.electricHp*745.7/Math.max(25,speed):0;
  const motorLimit=c.powertrain==='ev'?clamp((355-speed*3.6)/15,0,1):1;
  const derate=clamp(1-Math.max(0,s.temp-115)*.018-Math.max(0,s.damage-60)*.008,.25,1);
- return s.exploded?0:(ice*(s.shiftTimer>0?.12:1)+electric*motorLimit)*.86*s.throttle*derate;
+ return s.exploded?0:(ice*(s.shiftTimer>0?.12:1)+electric*motorLimit)*DRIVELINE_EFFICIENCY*s.throttle*derate;
 }
 
 export function updatePowertrainTemperature(s,c,p,dt,speed,load){

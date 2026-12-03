@@ -28,6 +28,11 @@ test('blocked storage preserves the session record without claiming persistence'
  const c=config(),race=new RaceSession(route,c,calculate(c)),recorder=new LapRecorder(c,1600,{getItem:()=>null,setItem(){throw Error('quota');}});
  assert(!lap(race,recorder));assert(recorder.best);assert(recorder.newBest);assert(recorder.saveError);assert(!recorder.saved);
 });
+test('new physics records do not compete with v19 ghosts and preserve the old stored lap',()=>{
+ const c=config(),storage=memory(),race=new RaceSession(route,c,calculate(c)),recorder=new LapRecorder(c,1600,storage);lap(race,recorder);
+ const old={...recorder.best,version:5},oldKey=`apex-lap-v5-${c.track}-${c.weather}`,fresh=memory();fresh.setItem(oldKey,JSON.stringify(old));
+ assert(!validRecord(old));assert.equal(readRecord(fresh,c),null);assert.equal(JSON.parse(fresh.getItem(oldKey)).time,old.time);assert.notEqual(recordKey(c),oldKey);
+});
 test('corrupt records are rejected and long samples stay bounded',()=>{
  const c=config(),storage=memory();for(const r of [{version:4,time:30,frames:[]},{version:4,time:30,sectors:[10,10,10],config:null,frames:[[0,0,0,0,0,0,0,0],[30,0,0,0,0,0,0,1600]]}]){storage.setItem(recordKey(c),JSON.stringify(r));assert.equal(readRecord(storage,c),null);}
  const rec=new LapRecorder(c,1600,storage),s=createState();for(let i=0;i<10000;i++)rec.capture(i*.1,s,0,i*.1);assert(rec.frames.length<=3600);assert(rec.interval>.1);assert(rec.frames.every((f,i)=>!i||f[0]>rec.frames[i-1][0]));
