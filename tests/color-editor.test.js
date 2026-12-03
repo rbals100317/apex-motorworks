@@ -1,6 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {hexToRgb,rgbToHex} from '../src/color-editor.js';
+import {hexToRgb,rgbToHex,normalizeHex} from '../src/color-editor.js';
 import {DEFAULT,CATEGORIES,sanitizeConfig} from '../src/config.js';
+test('HEX accepts short/full codes with or without a hash and rejects incomplete or malformed drafts',()=>{
+ for(const [input,expected]of [['#AbC','#aabbcc'],['abc','#aabbcc'],[' 12ABef ','#12abef'],['#000000','#000000']])assert.equal(normalizeHex(input),expected);
+ for(const input of ['','#','#1','#1234','#12345','#1234567','##fff','#12ggff','rgb(1,2,3)'])assert.equal(normalizeHex(input),null);
+});
 test('RGB represents black, white and mixed channel values exactly',()=>{
  for(const [hex,rgb]of [['#000000',[0,0,0]],['#ffffff',[255,255,255]],['#00ff80',[0,255,128]],['#193aef',[25,58,239]]]){assert.deepEqual(hexToRgb(hex.toUpperCase()),rgb);assert.equal(rgbToHex(rgb),hex);}
 });

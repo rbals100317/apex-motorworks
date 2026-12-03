@@ -17,7 +17,7 @@ import {isolateComponent} from './part-info.js';
 import {BASE_BUILDS} from './platforms.js';
 import {LapRecorder,ghostPose} from './lap-recorder.js';
 import {compileCarRender,invalidateCarRender} from './render-batches.js';
-import {updateCarConfig} from './car-update.js';
+import {updateCarConfig,isColorOnlyChange} from './car-update.js';
 import {FrameLoop} from './frame-loop.js';
 import {frameVisibleModel,frameInspectionModel} from './inspection-framing.js';
 export class VehicleScene{
@@ -75,7 +75,7 @@ export class VehicleScene{
  }
 
  releaseInspectionModel(){if(this.inspectionCar){this.scene.remove(this.inspectionCar);disposeCar(this.inspectionCar);this.inspectionCar=null;}this.car.visible=true;}
- rebuild(c){this.config=c;this.p=calculate(c);const reused=!this.car.userData.burned&&!this.car.userData.damaged&&updateCarConfig(this.car,c);if(reused){if(this.inspectionCar)updateCarConfig(this.inspectionCar,{...c,quality:this.inspectionCar.userData.config.quality});}else{this.releaseInspectionModel();this.scene.remove(this.car);disposeCar(this.car);this.car=makeCar(c,this.renderer.isSoftware||c.quality==='low');this.scene.add(this.car);if(!this.renderer.isSoftware)compileCarRender(this.car);}animateCar(this.car,createState(),0);this.renderDirty=true;this.renderer.shadowMap.needsUpdate=true;setCarView(this.car,this.view);this.setQuality(c.quality);this.setLighting(c.studioLight);if(this.view.exploded&&!this.inspectionEnabled)this.fitExplodedView();return reused;}
+ rebuild(c){if(!this.car.userData.burned&&!this.car.userData.damaged&&isColorOnlyChange(this.config,c)){this.config=c;updateCarConfig(this.car,c);if(this.inspectionCar)updateCarConfig(this.inspectionCar,{...c,quality:this.inspectionCar.userData.config.quality});this.renderDirty=true;return true;}this.config=c;this.p=calculate(c);const reused=!this.car.userData.burned&&!this.car.userData.damaged&&updateCarConfig(this.car,c);if(reused){if(this.inspectionCar)updateCarConfig(this.inspectionCar,{...c,quality:this.inspectionCar.userData.config.quality});}else{this.releaseInspectionModel();this.scene.remove(this.car);disposeCar(this.car);this.car=makeCar(c,this.renderer.isSoftware||c.quality==='low');this.scene.add(this.car);if(!this.renderer.isSoftware)compileCarRender(this.car);}animateCar(this.car,createState(),0);this.renderDirty=true;this.renderer.shadowMap.needsUpdate=true;setCarView(this.car,this.view);this.setQuality(c.quality);this.setLighting(c.studioLight);if(this.view.exploded&&!this.inspectionEnabled)this.fitExplodedView();return reused;}
  setView(key,value){
   if(key==='exploded'&&value&&!this.view.exploded)this.beforeExplode={position:this.camera.position.clone(),target:this.controls.target.clone()};
   this.view[key]=value;this.syncWorkshop();this.renderDirty=true;this.renderer.shadowMap.needsUpdate=true;setCarView(this.car,this.view);
@@ -97,7 +97,7 @@ export class VehicleScene{
  stop(){this.audio.update(this.s,this.config,false);this.mode='build';this.releaseDriveWorld();this.restoreStudioCameraLimits();this.updateShadowBounds();this.headlightGroup.visible=false;this.scene.userData.softwareLight=1;this.ambient.intensity=1.8;if(this.ghostCar)this.ghostCar.visible=false;this.paused=false;this.keys={};if(this.track)this.track.group.visible=false;this.bots.forEach(b=>b.visible=false);this.effects.group.visible=false;this.workshop.visible=true;this.controls.enabled=true;this.scene.fog=new THREE.Fog('#1e2932',25,70);this.sun.position.set(5,9,6);this.sun.target.position.set(0,0,0);this.car.position.set(0,0,0);this.car.rotation.set(0,0,0);this.camera.fov=36;this.camera.updateProjectionMatrix();this.rebuild(this.config);this.cameraView('perspective');}
  drive(dt){const s=this.s,c=this.config,t=this.track;let n=t.surfaceAt(s.x,s.z);
   if(!this.paused){
-   if(this.race.countdown<=0){let remain=dt;while(remain>0){const d=Math.min(remain,1/120),before={x:s.x,z:s.z,vx:s.vx,vz:s.vz,yaw:s.yaw};n=t.surfaceAt(s.x,s.z);const input=this.playerControls.update(this.keys,s,c,this.p,d,n.surface);stepVehicle(s,input,c,this.p,d,n.surface);t.crashCourse?.collide(s,c,before,d);resolveTrackBarrier(s,c,t);const gravity=-9.81*(n.grade||0)*d;s.vx+=Math.sin(n.yaw||0)*gravity;s.vz+=Math.cos(n.yaw||0)*gravity;if(this.drag){this.drag.update(d,s,before);if(this.drag.newFinish)this.onEvent('dragFinish');}remain-=d;}}
+   if(dt>this.race.countdown){let remain=dt-this.race.countdown;while(remain>1e-8){const d=Math.min(remain,1/120),before={x:s.x,z:s.z,vx:s.vx,vz:s.vz,yaw:s.yaw};n=t.surfaceAt(s.x,s.z);const input=this.playerControls.update(this.keys,s,c,this.p,d,n.surface);stepVehicle(s,input,c,this.p,d,n.surface);t.crashCourse?.collide(s,c,before,d);resolveTrackBarrier(s,c,t);const gravity=-9.81*(n.grade||0)*d;s.vx+=Math.sin(n.yaw||0)*gravity;s.vz+=Math.cos(n.yaw||0)*gravity;if(this.drag){this.drag.update(d,s,before);if(this.drag.newFinish)this.onEvent('dragFinish');}remain-=d;}}
    if(this.drag){const ai=this.drag.ai,model=this.bots[0];model.position.set(ai.x,0,ai.z);model.rotation.set(0,ai.yaw,0);animateTraffic(model,ai.speed,0,dt);t.dragVenue.update(this.drag.phase);}
    n=t.surfaceAt(s.x,s.z);this.surface={road:'ASPHALT',kerb:'KERB',runoff:'RUNOFF',grass:'OFF TRACK'}[n.surface];
 

@@ -61,7 +61,7 @@ function integrateVehicle(s,input,c,p,dt,surface){
  const v=s.vx*forward.x+s.vz*forward.z,lateral=s.vx*right.x+s.vz*right.z,absV=Math.abs(v),kmh=absV*3.6;
  const gas=s.exploded?0:clamp(Number(input.gas)||0,0,1),brake=clamp(Number(input.brake)||0,0,1);
  s.throttle+=(gas-s.throttle)*(1-Math.exp(-dt*(gas>s.throttle?9:14)));s.braking+=(brake-s.braking)*(1-Math.exp(-dt*12));
- const reverse=brake&&v<.6&&!gas&&!input.noReverse,braking=reverse?0:s.braking;
+ const reverse=!s.exploded&&brake&&v<.6&&!gas&&!input.noReverse,braking=reverse?0:s.braking;
  const targetSteer=clamp(Number(input.steer)||0,-1,1)*.52/(1+absV*.055);
  s.steer+=(targetSteer-s.steer)*(1-Math.exp(-dt*(5+c.damper*.25)));
  s.gripFactor=tireCondition(c,s.tireTemp,s.tireWear);s.brakeFade=brakeEfficiency(c,s.brakeTemp);

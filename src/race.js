@@ -30,7 +30,7 @@ export class RaceSession{
  }
  update(dt,s,nearest){
   this.newLap=null;
-  if(this.countdown>0){this.countdown=Math.max(0,this.countdown-dt);return;}
+  if(this.countdown>0){const waiting=Math.min(dt,this.countdown);this.countdown-=waiting;dt-=waiting;if(dt<=1e-8)return;}
   if(this.finish)return;const before=this.time;this.time+=dt;
   if(this.track.closed){
    advanceProgress(this.player,nearest.s,this.track.length,Math.max(12,Math.abs(s.speed)*dt*2+4),nearest.road);
